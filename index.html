@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>LabKPI Hub — ระบบติดตามตัวชี้วัดห้องปฏิบัติการทางการแพทย์</title>
+  <meta name="description" content="เว็บแอพและ PWA ศูนย์รวมรายงาน KPI ห้องปฏิบัติการทางการแพทย์" />
+  <meta name="theme-color" content="#0EA5E9" />
+
+  <!-- PWA & iOS Safari Support -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LabKPI Hub" />
+
+  <!-- Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Prompt', 'sans-serif'],
+            sans: ['Sarabun', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Vue 3, Chart.js, SheetJS (Excel Export), QRCode.js -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    [v-cloak] { display: none !important; }
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(167, 243, 208, 0.45) 0%, transparent 40%),
+        radial-gradient(circle at 88% 12%, rgba(186, 230, 253, 0.55) 0%, transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(233, 213, 255, 0.45) 0%, transparent 42%),
+        radial-gradient(circle at 15% 85%, rgba(254, 215, 170, 0.35) 0%, transparent 40%),
+        #F8FAFC;
+      background-attachment: fixed;
+      color: #0F172A;
+    }
+    h1, h2, h3, .font-display { font-family: 'Prompt', sans-serif; }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(203, 213, 225, 0.85);
+      box-shadow: 0 8px 28px -8px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Sticky table helpers */
+    .report-table-wrap {
+      max-height: 68vh;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .report-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-col-dept {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .report-table thead th.sticky-col-dept {
+      z-index: 30;
+    }
+
+    .dept-subtotal-row td {
+      border-bottom: 1.5px solid #0F172A !important;
+    }
+    .grand-total-row td {
+      border-top: none !important;
+      border-bottom: 4px double #16A34A !important;
+    }
+
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Print / PDF Export Styles */
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .glass-card {
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+        background: #FFFFFF !important;
+      }
+      .report-table-wrap {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      .sticky-col-dept, .report-table thead th {
+        position: static !important;
+      }
+      table {
+        font-size: 10px !important;
+        width: 100% !important;
+      }
+      th, td {
+        padding: 3px 4px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+<div id="app" v-cloak class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <transition name="fade">
+    <div v-if="toast.show"
+         class="no-print fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-3 text-sm font-medium transition-all"
+         :class="toast.type === 'error' ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-emerald-50 border-emerald-300 text-emerald-800'">
+      <span class="text-lg">{{ toast.type === 'error' ? '⚠️' : '✅' }}</span>
+      <span>{{ toast.message }}</span>
+    </div>
+  </transition>
+
+  <!-- ==================== SCREEN 1: CONNECT / SETUP / LOGIN ==================== -->
+  <div v-if="!isAuthenticated" class="flex-1 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8">
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center mb-6">
+        <img src="./icons/icon-192.png" alt="LabKPI Hub Logo"
+             class="w-20 h-20 rounded-2xl shadow-md border border-slate-200 mb-3 bg-white" />
+        <h1 class="font-display text-2xl font-bold text-slate-800 tracking-tight">LabKPI Hub</h1>
+        <p class="text-sm text-slate-500 mt-1">{{ labName || 'ศูนย์รวมรายงานตัวชี้วัดคุณภาพห้องปฏิบัติการทางการแพทย์' }}</p>
+      </div>
+
+      <!-- STEP A: Connect GAS URL -->
+      <div v-if="authStep === 'connect'" class="space-y-4">
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-sm text-sky-900">
+          <div class="font-display font-semibold mb-1">🔗 เชื่อมต่อเซิร์ฟเวอร์ Google Apps Script</div>
+          <p class="text-xs text-sky-700 leading-relaxed">
+            วางลิงก์ Web App URL จาก Google Apps Script ของหน่วยงาน (ระบบจะบันทึกไว้เฉพาะในเครื่องนี้ เพื่อไม่ให้เปิดเผย URL บน GitHub สาธารณะ)
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Google Apps Script Web App URL</label>
+          <input v-model.trim="inputApiUrl" type="url"
+                 placeholder="https://script.google.com/macros/s/.../exec"
+                 class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-sky-400 focus:border-sky-400 outline-none text-sm" />
+        </div>
+
+        <div v-if="authError" class="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
+          {{ authError }}
+        </div>
+
+        <button @click="connectApiUrl" :disabled="authLoading || !inputApiUrl"
+                class="w-full py-3 rounded-xl font-display font-semibold text-white bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 disabled:opacity-50 shadow-md transition">
+          {{ authLoading ? 'กำลังตรวจสอบการเชื่อมต่อ...' : 'เชื่อมต่อเซิร์ฟเวอร์' }}
+        </button>
+
+        <div class="relative flex py-2 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-xs text-slate-400">หรือ</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button @click="enterDemoMode"
+                class="w-full py-2.5 rounded-xl font-display font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition text-sm">
+          ✨ ทดลองใช้งานด้วยข้อมูลตัวอย่าง (Demo Mode)
+        </button>
+      </div>
+
+      <!-- STEP B: First-Time Setup Wizard -->
+      <div v-else-if="authStep === 'init'" class="space-y-3.5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-900">
+          <div class="font-display font-semibold text-sm mb-0.5">🚀 ตั้งค่าระบบครั้งแรก (First-Time Setup)</div>
+          กรอกชื่อหน่วยงาน รหัส PIN และลิงก์/ID ของ Google Sheets ทั้ง 2 ไฟล์ ข้อมูลทั้งหมดจะถูกเก็บไว้อย่างปลอดภัยใน Google Script Properties
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
+          <input v-model.trim="setupForm.labName" type="text"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Viewer PIN (สำหรับเจ้าหน้าที่ดูรายงาน)</label>
+            <input v-model.trim="setupForm.viewerPin" type="password" placeholder="อย่างน้อย 4 ตัว"
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Admin PIN (สำหรับตั้งค่า Sheet ID)</label>
+            <input v-model.trim="setupForm.adminPin" type="password" placeholder="ห้ามซ้ำกับ Viewer PIN"
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">🔧 ลิงก์ หรือ Sheet ID: อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</label>
+          <input v-model.trim="setupForm.breakdownSheetId" type="text"
+                 placeholder="วาง URL เต็มของ Google Sheet หรือ Sheet ID ได้เลย"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-sky-400 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">🧪 ลิงก์ หรือ Sheet ID: อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</label>
+          <input v-model.trim="setupForm.iqcSheetId" type="text"
+                 placeholder="วาง URL เต็มของ Google Sheet หรือ Sheet ID ได้เลย"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-sky-400 outline-none" />
+        </div>
+
+        <div v-if="authError" class="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
+          {{ authError }}
+        </div>
+
+        <button @click="submitInitSetup" :disabled="authLoading"
+                class="w-full py-3 rounded-xl font-display font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:opacity-50 shadow-md transition">
+          {{ authLoading ? 'กำลังตรวจสอบไฟล์และบันทึก...' : 'บันทึกและเริ่มใช้งานระบบ' }}
+        </button>
+
+        <button @click="changeServerUrl" class="w-full text-xs text-slate-500 hover:text-slate-700 underline">
+          เปลี่ยนลิงก์เซิร์ฟเวอร์
+        </button>
+      </div>
+
+      <!-- STEP C: PIN Login -->
+      <div v-else-if="authStep === 'login'" class="space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5 text-center">🔐 กรอกรหัส PIN หน่วยงานเพื่อเข้าดูรายงาน</label>
+          <input v-model.trim="inputPin" type="password" inputmode="numeric"
+                 @keyup.enter="submitLogin"
+                 placeholder="กรอก Viewer PIN หรือ Admin PIN"
+                 class="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-white text-center text-lg tracking-widest font-display focus:ring-2 focus:ring-sky-400 focus:border-sky-400 outline-none" />
+        </div>
+
+        <label class="flex items-center justify-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input type="checkbox" v-model="rememberPin" class="rounded text-sky-500 focus:ring-sky-400" />
+          <span>จำรหัส PIN ไว้ในเครื่องนี้ (ไม่ต้องกรอกใหม่เมื่อเปิดครั้งถัดไป)</span>
+        </label>
+
+        <div v-if="authError" class="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3 text-center">
+          {{ authError }}
+        </div>
+
+        <button @click="submitLogin" :disabled="authLoading || !inputPin"
+                class="w-full py-3 rounded-xl font-display font-semibold text-white bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 disabled:opacity-50 shadow-md transition">
+          {{ authLoading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบรายงาน KPI' }}
+        </button>
+
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <button @click="changeServerUrl" class="text-slate-500 hover:text-slate-700 underline">เปลี่ยนเซิร์ฟเวอร์</button>
+          <button @click="enterDemoMode" class="text-indigo-600 hover:text-indigo-800 underline">เข้าดู Demo Mode</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 2: MAIN APPLICATION ==================== -->
+  <div v-else class="flex-1 flex flex-col">
+
+    <!-- TOP NAVBAR -->
+    <header class="no-print sticky top-0 z-40 glass-card border-x-0 border-t-0 rounded-none">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" @click="activeTab = 'overview'">
+          <img src="./icons/icon-192.png" alt="Logo" class="w-10 h-10 rounded-xl border border-slate-200 bg-white shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold text-base sm:text-lg text-slate-800 truncate">LabKPI Hub</span>
+              <span v-if="isDemo" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 border border-violet-200">DEMO</span>
+              <span v-else-if="userRole === 'admin'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">ADMIN</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ labName }}</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Sync status -->
+          <span v-if="syncing" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-sky-50 text-sky-700 border border-sky-200">
+            <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span> กำลังอัปเดต...
+          </span>
+          <span v-else-if="lastUpdated" class="hidden lg:inline-block text-[11px] text-slate-500 mr-1">
+            อัปเดต: {{ lastUpdated }}
+          </span>
+
+          <!-- Install PWA Button (Android/Chrome) -->
+          <button v-if="deferredPrompt" @click="installPwa"
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-display font-semibold bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-sm hover:opacity-95 transition">
+            📲 ติดตั้งแอพ
+          </button>
+
+          <!-- Refresh Fresh Data -->
+          <button @click="fetchAllData(true)" :disabled="syncing" title="ดึงข้อมูลล่าสุดจาก Google Sheets"
+                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+            <span :class="{ 'animate-spin inline-block': syncing }">🔄</span>
+            <span class="hidden sm:inline">รีเฟรช</span>
+          </button>
+
+          <!-- Settings (Admin or Unlock) -->
+          <button v-if="!isDemo" @click="openSettingsModal" title="ตั้งค่า Sheet ID และแชร์ลิงก์"
+                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
+            <span>⚙️</span>
+            <span class="hidden sm:inline">ตั้งค่า</span>
+          </button>
+
+          <!-- Logout -->
+          <button @click="logout" title="ออกจากระบบ"
+                  class="p-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-xs transition">
+            🔒
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 flex gap-1.5 overflow-x-auto">
+        <button @click="activeTab = 'overview'"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                :class="activeTab === 'overview' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
+          📊 ภาพรวม KPI
+        </button>
+        <button @click="activeTab = 'breakdown'"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                :class="activeTab === 'breakdown' ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
+          🔧 เครื่องมือวิเคราะห์ขัดข้อง
+        </button>
+        <button @click="activeTab = 'iqc'"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                :class="activeTab === 'iqc' ? 'bg-teal-600 text-white border-teal-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
+          🧪 ผล IQC ผ่านเกณฑ์
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4 flex-1">
+
+      <!-- GLOBAL FISCAL YEAR & DATE FILTER BAR -->
+      <section class="no-print glass-card rounded-2xl p-3.5 sm:p-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Presets -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-display font-semibold text-slate-600 mr-1">📅 ช่วงเวลา:</span>
+            <button v-for="p in fiscalPresets" :key="p.id" @click="applyPreset(p)"
+                    class="px-2.5 py-1 rounded-lg text-xs font-medium border transition"
+                    :class="activePreset === p.id
+                      ? 'bg-sky-100 text-sky-800 border-sky-400 font-semibold'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'">
+              {{ p.label }}
+            </button>
+          </div>
+
+          <!-- Custom Date Inputs -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300">
+              <span class="text-slate-500 font-medium">เริ่ม:</span>
+              <input type="date" v-model="startDate" @change="activePreset = 'custom'"
+                     class="bg-transparent outline-none font-semibold text-slate-800" />
+            </div>
+            <span class="text-slate-400">ถึง</span>
+            <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300">
+              <span class="text-slate-500 font-medium">สิ้นสุด:</span>
+              <input type="date" v-model="endDate" @change="activePreset = 'custom'"
+                     class="bg-transparent outline-none font-semibold text-slate-800" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOADING SKELETON -->
+      <div v-if="initialLoading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div v-for="n in 2" :key="n" class="glass-card rounded-3xl p-6 animate-pulse space-y-4">
+          <div class="h-5 bg-slate-200 rounded w-1/2"></div>
+          <div class="h-10 bg-slate-200 rounded w-1/3"></div>
+          <div class="h-24 bg-slate-100 rounded-2xl"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1: OVERVIEW DASHBOARD ==================== -->
+      <section v-else-if="activeTab === 'overview'" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+          <!-- CARD 1: BREAKDOWN KPI -->
+          <div @click="activeTab = 'breakdown'"
+               class="glass-card rounded-3xl p-5 sm:p-6 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition border-t-4 border-t-sky-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 mb-2">
+                    🔧 Equipment Reliability
+                  </span>
+                  <h2 class="font-display font-bold text-lg text-slate-800">อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</h2>
+                </div>
+                <span v-if="breakdownSummary.configured"
+                      class="px-3 py-1 rounded-full text-xs font-display font-bold shrink-0 border"
+                      :class="breakdownSummary.pass ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'">
+                  {{ breakdownSummary.pass ? '✓ ผ่านเกณฑ์' : '✕ เกินเกณฑ์' }}
+                </span>
+              </div>
+
+              <div v-if="breakdownSummary.configured" class="mt-4 grid grid-cols-2 gap-3">
+                <div class="bg-sky-50/80 border border-sky-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">อัตราขัดข้องรวม</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-sky-700 mt-0.5">
+                    {{ breakdownSummary.rateText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">เป้าหมาย: &lt; {{ breakdownSummary.target.toFixed(1) }}%</div>
+                </div>
+                <div class="bg-amber-50/80 border border-amber-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">ชั่วโมงขัดข้องสะสม</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-amber-700 mt-0.5">
+                    {{ breakdownSummary.hoursText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">ชั่วโมง (จำนวน {{ breakdownSummary.incidentCount }} ครั้ง)</div>
+                </div>
+              </div>
+              <div v-else class="mt-4 p-4 rounded-2xl bg-slate-50 text-xs text-slate-500 text-center">
+                ยังไม่ได้เชื่อมต่อไฟล์ Google Sheet (ตั้งค่าได้ที่ปุ่ม ⚙️ ด้านบน)
+              </div>
+            </div>
+
+            <!-- Mini Monthly Bars -->
+            <div v-if="breakdownSummary.configured" class="mt-4 pt-3 border-t border-slate-200/70">
+              <div class="flex items-end gap-1 h-14">
+                <div v-for="(val, idx) in breakdownReport.grandTotal.hoursMonths" :key="idx"
+                     class="flex-1 flex flex-col items-center justify-end h-full group relative">
+                  <div class="w-full rounded-t-md transition-all"
+                       :class="val > 0 ? 'bg-sky-400 group-hover:bg-sky-500' : 'bg-slate-200/70'"
+                       :style="{ height: miniBarHeight(val, breakdownReport.maxMonthHours) }"></div>
+                  <span class="text-[9px] text-slate-400 mt-1">{{ thaiMonths[idx] }}</span>
+                </div>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs text-sky-700 font-medium">
+                <span>ดูตารางรายแผนก / รายเครื่อง &amp; Export</span>
+                <span>เปิดรายงาน →</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD 2: IQC KPI -->
+          <div @click="activeTab = 'iqc'"
+               class="glass-card rounded-3xl p-5 sm:p-6 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition border-t-4 border-t-teal-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-100 text-teal-800 mb-2">
+                    🧪 Quality Control
+                  </span>
+                  <h2 class="font-display font-bold text-lg text-slate-800">อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</h2>
+                </div>
+                <span v-if="iqcSummary.configured"
+                      class="px-3 py-1 rounded-full text-xs font-display font-bold shrink-0 border"
+                      :class="iqcSummary.pass ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'">
+                  {{ iqcSummary.pass ? '✓ ผ่านเกณฑ์' : '✕ ต่ำกว่าเกณฑ์' }}
+                </span>
+              </div>
+
+              <div v-if="iqcSummary.configured" class="mt-4 grid grid-cols-2 gap-3">
+                <div class="bg-teal-50/80 border border-teal-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">อัตราผ่านเกณฑ์เฉลี่ย</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-teal-700 mt-0.5">
+                    {{ iqcSummary.rateText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">เป้าหมาย: &gt; {{ iqcSummary.target.toFixed(1) }}%</div>
+                </div>
+                <div class="bg-rose-50/70 border border-rose-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">ผล IQC นอกเกณฑ์สะสม</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-rose-700 mt-0.5">
+                    {{ iqcSummary.outText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">ครั้ง (ประเมินแล้ว {{ iqcSummary.completedMonths }} เดือน)</div>
+                </div>
+              </div>
+              <div v-else class="mt-4 p-4 rounded-2xl bg-slate-50 text-xs text-slate-500 text-center">
+                ยังไม่ได้เชื่อมต่อไฟล์ Google Sheet (ตั้งค่าได้ที่ปุ่ม ⚙️ ด้านบน)
+              </div>
+            </div>
+
+            <!-- Mini Monthly Bars -->
+            <div v-if="iqcSummary.configured" class="mt-4 pt-3 border-t border-slate-200/70">
+              <div class="flex items-end gap-1 h-14">
+                <div v-for="(val, idx) in iqcReport.grandTotal.pctMonths" :key="idx"
+                     class="flex-1 flex flex-col items-center justify-end h-full">
+                  <div class="w-full rounded-t-md transition-all"
+                       :class="val === null ? 'bg-slate-100' : (val < iqcSummary.target ? 'bg-rose-400' : 'bg-teal-400')"
+                       :style="{ height: val === null ? '6%' : Math.max(15, Math.min(100, val)) + '%' }"></div>
+                  <span class="text-[9px] text-slate-400 mt-1">{{ thaiMonths[idx] }}</span>
+                </div>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs text-teal-700 font-medium">
+                <span>ดูตาราง 65 รายการทดสอบ &amp; Export</span>
+                <span>เปิดรายงาน →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extensibility Banner for Colleagues' KPIs -->
+        <div class="glass-card rounded-2xl p-4 border-dashed border-2 border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg shrink-0">🧩</div>
+            <div>
+              <div class="font-display font-semibold text-sm text-indigo-950">พร้อมรองรับตัวชี้วัด KPI อื่นๆ ของกลุ่มงาน (เฟส 2)</div>
+              <p class="text-xs text-indigo-700/80">เช่น อัตราปฏิเสธสิ่งส่งตรวจ, TAT ระยะเวลารอคอย, การรายงานค่าวิกฤต, EQA — สามารถต่อยอดเพิ่มแท็บในศูนย์รวมนี้ได้ทันที</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-indigo-700 border border-indigo-200 shrink-0">
+            Modular Architecture
+          </span>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: BREAKDOWN REPORT ==================== -->
+      <section v-else-if="activeTab === 'breakdown'" class="space-y-4">
+        <div v-if="!rawData.breakdown" class="glass-card rounded-3xl p-8 text-center text-slate-500">
+          ยังไม่ได้ตั้งค่า Google Sheet สำหรับ "อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง"
+        </div>
+        <template v-else>
+          <!-- Print-only formal header -->
+          <div class="print-only hidden mb-3 border-b-2 border-slate-800 pb-2">
+            <div class="text-lg font-display font-bold text-slate-900">รายงานตัวชี้วัด: อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</div>
+            <div class="text-xs text-slate-700 mt-0.5">
+              {{ labName }} | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
+              ตัวชี้วัด: {{ bdMode === 'hours' ? 'จำนวนชั่วโมงขัดข้องรวมสะสม (ชั่วโมง)' : 'อัตราเครื่องมือขัดข้อง (%)' }}
+            </div>
+          </div>
+
+          <!-- Controls & Export Toolbar -->
+          <div class="no-print glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slate-800">🔧 อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</h2>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span class="text-xs font-semibold text-slate-600">📊 ตัวชี้วัด:</span>
+                  <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button @click="bdMode = 'hours'"
+                            class="px-3 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="bdMode === 'hours' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      จำนวนชั่วโมงขัดข้องรวมสะสม (ชั่วโมง)
+                    </button>
+                    <button @click="bdMode = 'percent'"
+                            class="px-3 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="bdMode === 'percent' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      อัตราเครื่องมือขัดข้อง (%)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action & Export Buttons -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button @click="toggleAllBdDepts"
+                        class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
+                  {{ allBdExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายเครื่องทั้งหมด' }}
+                </button>
+                <button @click="exportBreakdownExcel"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                  📗 Excel
+                </button>
+                <button @click="exportBreakdownCsv"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+                  📄 CSV
+                </button>
+                <button @click="printPdf"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+                  🖨️ PDF
+                </button>
+              </div>
+            </div>
+
+            <!-- Formula Bar -->
+            <div class="text-xs italic text-slate-600 bg-slate-100/90 border border-slate-200 rounded-xl px-3.5 py-2">
+              <span v-if="bdMode === 'hours'">
+                <strong>สูตรคำนวณ:</strong> ผลรวมจำนวนชั่วโมงที่เครื่องตรวจวิเคราะห์ขัดข้องจนไม่สามารถทดสอบได้ (ชั่วโมง)
+              </span>
+              <span v-else>
+                <strong>สูตรคำนวณ:</strong> (จำนวนชั่วโมงรวมที่เครื่องตรวจวิเคราะห์ขัดข้องจนไม่สามารถทดสอบได้ / จำนวนชั่วโมงรวมที่เครื่องตรวจวิเคราะห์ต้องเปิดให้บริการตามแผน)*100
+                <span class="ml-2 font-semibold text-sky-700 not-italic">| เกณฑ์เป้าหมาย: &lt; {{ breakdownSummary.target.toFixed(1) }}%</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Chart Card -->
+          <div class="no-print glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-display font-semibold text-sm text-slate-700">
+                📈 แนวโน้มรายเดือน ({{ bdMode === 'hours' ? 'ชั่วโมงขัดข้องรวม' : 'อัตราเครื่องมือขัดข้อง %' }})
+              </h3>
+              <select v-model="bdChartDept" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1 outline-none">
+                <option value="ALL">ทุกแผนกรวมกัน</option>
+                <option v-for="d in breakdownReport.departments" :key="d.dept" :value="d.dept">{{ d.dept }}</option>
+              </select>
+            </div>
+            <div class="h-52 sm:h-60">
+              <canvas ref="bdChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Report Table -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="report-table-wrap">
+              <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
+                <thead>
+                  <tr class="bg-[#1E3A8A] text-white font-display">
+                    <th class="sticky-col-dept bg-[#1E3A8A] px-3 py-3 text-left min-w-[175px] border-r border-blue-800">หน่วยงาน / แผนก</th>
+                    <th class="px-3 py-3 text-left min-w-[210px] border-r border-blue-800">เครื่องตรวจวิเคราะห์</th>
+                    <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[50px] border-r border-blue-800/70">{{ m }}</th>
+                    <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
+                      {{ bdMode === 'hours' ? 'รวม (ชม.)' : 'รวมเฉลี่ย (%)' }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="(d, dIdx) in breakdownReport.departments" :key="d.dept">
+                    <!-- Sub-rows (Analyzers) when expanded -->
+                    <template v-if="expandedBdDepts[d.dept]">
+                      <tr v-for="(an, aIdx) in d.analyzers" :key="d.dept + '-' + an.name"
+                          :class="aIdx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'"
+                          class="border-b border-slate-200 hover:bg-sky-50/40 transition">
+                        <td class="sticky-col-dept px-3 py-2 border-r border-slate-200 text-slate-700 font-medium"
+                            :class="aIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'">
+                          <span v-if="aIdx === 0">{{ dIdx + 1 }}. {{ d.dept }}</span>
+                        </td>
+                        <td class="px-3 py-2 border-r border-slate-200 text-slate-600">{{ an.name }}</td>
+                        <td v-for="(val, mIdx) in (bdMode === 'hours' ? an.hoursMonths : an.pctMonths)" :key="mIdx"
+                            class="px-2 py-2 text-right border-r border-slate-200 tabular-nums"
+                            :class="bdCellClass(val)">
+                          {{ formatBdVal(val, false) }}
+                        </td>
+                        <td class="px-3 py-2 text-right font-medium tabular-nums"
+                            :class="bdCellClass(bdMode === 'hours' ? an.totalHours : an.totalPct)">
+                          {{ formatBdVal(bdMode === 'hours' ? an.totalHours : an.totalPct, true) }}
+                        </td>
+                      </tr>
+                    </template>
+
+                    <!-- Department Subtotal Row (Clickable to Expand/Collapse) -->
+                    <tr @click="toggleBdDept(d.dept)"
+                        class="dept-subtotal-row bg-[#E0F2FE] text-[#0369A1] font-bold cursor-pointer hover:bg-sky-200/70 transition">
+                      <td class="sticky-col-dept bg-[#E0F2FE] px-3 py-2.5 border-r border-sky-200 whitespace-nowrap">
+                        <span class="no-print inline-flex items-center justify-center w-4 h-4 mr-1.5 rounded bg-white/90 text-sky-700 border border-sky-300 text-[10px]">
+                          {{ expandedBdDepts[d.dept] ? '−' : '+' }}
+                        </span>
+                        รวม {{ d.dept }}
+                      </td>
+                      <td class="px-3 py-2.5 border-r border-sky-200 text-[11px] font-normal text-sky-700/80">
+                        {{ d.analyzers[0].name === '-' ? '-' : d.analyzers.length + ' เครื่อง' }}
+                      </td>
+                      <td v-for="(val, mIdx) in (bdMode === 'hours' ? d.hoursMonths : d.pctMonths)" :key="mIdx"
+                          class="px-2 py-2.5 text-right border-r border-sky-200 tabular-nums"
+                          :class="bdCellClass(val, true)">
+                        {{ formatBdVal(val, true) }}
+                      </td>
+                      <td class="px-3 py-2.5 text-right tabular-nums"
+                          :class="bdCellClass(bdMode === 'hours' ? d.totalHours : d.totalPct, true)">
+                        {{ formatBdVal(bdMode === 'hours' ? d.totalHours : d.totalPct, true) }}
+                      </td>
+                    </tr>
+                  </template>
+
+                  <!-- Grand Total Row -->
+                  <tr class="grand-total-row bg-[#DCFCE7] text-[#15803D] font-bold">
+                    <td class="sticky-col-dept bg-[#DCFCE7] px-3 py-3 border-r border-emerald-200 font-display">รวมทั้งสิ้น</td>
+                    <td class="px-3 py-3 border-r border-emerald-200 text-[11px] font-normal text-emerald-700">ทุกหน่วยงาน</td>
+                    <td v-for="(val, mIdx) in (bdMode === 'hours' ? breakdownReport.grandTotal.hoursMonths : breakdownReport.grandTotal.pctMonths)" :key="mIdx"
+                        class="px-2 py-3 text-right border-r border-emerald-200 tabular-nums"
+                        :class="bdCellClass(val, true)">
+                      {{ formatBdVal(val, true) }}
+                    </td>
+                    <td class="px-3 py-3 text-right tabular-nums"
+                        :class="bdCellClass(bdMode === 'hours' ? breakdownReport.grandTotal.totalHours : breakdownReport.grandTotal.totalPct, true)">
+                      {{ formatBdVal(bdMode === 'hours' ? breakdownReport.grandTotal.totalHours : breakdownReport.grandTotal.totalPct, true) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- ==================== TAB 3: IQC REPORT ==================== -->
+      <section v-else-if="activeTab === 'iqc'" class="space-y-4">
+        <div v-if="!rawData.iqc" class="glass-card rounded-3xl p-8 text-center text-slate-500">
+          ยังไม่ได้ตั้งค่า Google Sheet สำหรับ "อัตราผล IQC ผ่านเกณฑ์ที่กำหนด"
+        </div>
+        <template v-else>
+          <!-- Print-only formal header -->
+          <div class="print-only hidden mb-3 border-b-2 border-slate-800 pb-2">
+            <div class="text-lg font-display font-bold text-slate-900">รายงานตัวชี้วัด: อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</div>
+            <div class="text-xs text-slate-700 mt-0.5">
+              {{ labName }} | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
+              ตัวชี้วัด: {{ iqcMode === 'percent' ? 'อัตราผล IQC ผ่านเกณฑ์ (%)' : 'จำนวนผล IQC นอกเกณฑ์ (ครั้ง)' }}
+            </div>
+          </div>
+
+          <!-- Controls & Export Toolbar -->
+          <div class="no-print glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slate-800">🧪 อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</h2>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span class="text-xs font-semibold text-slate-600">📊 ตัวชี้วัด:</span>
+                  <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button @click="iqcMode = 'percent'"
+                            class="px-3 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="iqcMode === 'percent' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      อัตราผล IQC ผ่านเกณฑ์ (%)
+                    </button>
+                    <button @click="iqcMode = 'out'"
+                            class="px-3 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="iqcMode === 'out' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      จำนวนผล IQC นอกเกณฑ์ (ครั้ง)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Export & View Buttons -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button @click="toggleAllIqcDepts"
+                        class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
+                  {{ allIqcExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายการทดสอบทั้งหมด' }}
+                </button>
+                <button @click="exportIqcExcel"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                  📗 Excel
+                </button>
+                <button @click="exportIqcCsv"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+                  📄 CSV
+                </button>
+                <button @click="printPdf"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+                  🖨️ PDF
+                </button>
+              </div>
+            </div>
+
+            <!-- Formula + Realtime Toggle + Search -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 bg-slate-100/90 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
+              <div class="italic text-slate-600">
+                <span v-if="iqcMode === 'percent'">
+                  <strong>สูตรคำนวณ:</strong> (จำนวนผล IQC ที่ผ่านเกณฑ์ / จำนวนผล IQC ที่ประเมินทั้งหมด)*100
+                  <span class="ml-2 font-semibold text-teal-700 not-italic">| เกณฑ์เป้าหมาย: &gt; {{ iqcSummary.target.toFixed(1) }}%</span>
+                </span>
+                <span v-else>
+                  <strong>สูตรคำนวณ:</strong> ผลรวมจำนวนครั้งที่ผล IQC อยู่นอกเกณฑ์ (Out of Control) ในช่วงวันที่ที่กำหนด (ครั้ง)
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium">
+                  <input type="checkbox" v-model="iqcIncludeCurrentMonth" class="rounded text-teal-600" />
+                  <span>รวมเดือนปัจจุบัน (เรียลไทม์)</span>
+                </label>
+                <input v-model.trim="iqcSearch" type="search" placeholder="🔍 ค้นหา Test Item..."
+                       class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs w-44 outline-none focus:ring-2 focus:ring-teal-400" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart Card -->
+          <div class="no-print glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-display font-semibold text-sm text-slate-700">
+                📈 แนวโน้มรายเดือน ({{ iqcMode === 'percent' ? 'อัตราผล IQC ผ่านเกณฑ์ %' : 'จำนวนครั้งที่อยู่นอกเกณฑ์' }})
+              </h3>
+              <select v-model="iqcChartDept" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1 outline-none">
+                <option value="ALL">ทุกแผนกรวมกัน</option>
+                <option v-for="d in iqcReport.departments" :key="d.dept" :value="d.dept">{{ d.dept }}</option>
+              </select>
+            </div>
+            <div class="h-52 sm:h-60">
+              <canvas ref="iqcChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Report Table -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="report-table-wrap">
+              <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
+                <thead>
+                  <tr class="bg-[#1E3A8A] text-white font-display">
+                    <th class="sticky-col-dept bg-[#1E3A8A] px-3 py-3 text-left min-w-[175px] border-r border-blue-800">หน่วยงาน / แผนก</th>
+                    <th class="px-3 py-3 text-left min-w-[190px] border-r border-blue-800">รายการทดสอบ (Test Item)</th>
+                    <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[54px] border-r border-blue-800/70">{{ m }}</th>
+                    <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
+                      {{ iqcMode === 'percent' ? 'รวมเฉลี่ย (%)' : 'รวม (ครั้ง)' }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="(d, dIdx) in filteredIqcDepartments" :key="d.dept">
+                    <!-- Sub-rows (Test Items) when expanded or searching -->
+                    <template v-if="expandedIqcDepts[d.dept] || iqcSearch">
+                      <tr v-for="(it, iIdx) in d.items" :key="d.dept + '-' + it.name"
+                          :class="iIdx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'"
+                          class="border-b border-slate-200 hover:bg-teal-50/40 transition">
+                        <td class="sticky-col-dept px-3 py-2 border-r border-slate-200 text-slate-700 font-medium"
+                            :class="iIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'">
+                          <span v-if="iIdx === 0">{{ dIdx + 1 }}. {{ d.dept }}</span>
+                        </td>
+                        <td class="px-3 py-2 border-r border-slate-200 text-slate-600">{{ it.name }}</td>
+                        <td v-for="(val, mIdx) in (iqcMode === 'percent' ? it.pctMonths : it.outMonths)" :key="mIdx"
+                            class="px-2 py-2 text-right border-r border-slate-200 tabular-nums"
+                            :class="iqcCellClass(val)">
+                          {{ formatIqcVal(val, false) }}
+                        </td>
+                        <td class="px-3 py-2 text-right font-medium tabular-nums"
+                            :class="iqcCellClass(iqcMode === 'percent' ? it.avgPct : it.totalOut)">
+                          {{ formatIqcVal(iqcMode === 'percent' ? it.avgPct : it.totalOut, true) }}
+                        </td>
+                      </tr>
+                    </template>
+
+                    <!-- Dept Subtotal Row -->
+                    <tr @click="toggleIqcDept(d.dept)"
+                        class="dept-subtotal-row bg-[#E0F2FE] text-[#0369A1] font-bold cursor-pointer hover:bg-sky-200/70 transition">
+                      <td class="sticky-col-dept bg-[#E0F2FE] px-3 py-2.5 border-r border-sky-200 whitespace-nowrap">
+                        <span class="no-print inline-flex items-center justify-center w-4 h-4 mr-1.5 rounded bg-white/90 text-sky-700 border border-sky-300 text-[10px]">
+                          {{ (expandedIqcDepts[d.dept] || iqcSearch) ? '−' : '+' }}
+                        </span>
+                        รวม {{ d.dept }}
+                      </td>
+                      <td class="px-3 py-2.5 border-r border-sky-200 text-[11px] font-normal text-sky-700/80">
+                        {{ d.items.length }} รายการ
+                      </td>
+                      <td v-for="(val, mIdx) in (iqcMode === 'percent' ? d.pctMonths : d.outMonths)" :key="mIdx"
+                          class="px-2 py-2.5 text-right border-r border-sky-200 tabular-nums"
+                          :class="iqcCellClass(val, true)">
+                        {{ formatIqcVal(val, true) }}
+                      </td>
+                      <td class="px-3 py-2.5 text-right tabular-nums"
+                          :class="iqcCellClass(iqcMode === 'percent' ? d.avgPct : d.totalOut, true)">
+                        {{ formatIqcVal(iqcMode === 'percent' ? d.avgPct : d.totalOut, true) }}
+                      </td>
+                    </tr>
+                  </template>
+
+                  <!-- Grand Total Row -->
+                  <tr class="grand-total-row bg-[#DCFCE7] text-[#15803D] font-bold">
+                    <td class="sticky-col-dept bg-[#DCFCE7] px-3 py-3 border-r border-emerald-200 font-display">รวมทั้งสิ้น</td>
+                    <td class="px-3 py-3 border-r border-emerald-200 text-[11px] font-normal text-emerald-700">ทุกหน่วยงาน</td>
+                    <td v-for="(val, mIdx) in (iqcMode === 'percent' ? iqcReport.grandTotal.pctMonths : iqcReport.grandTotal.outMonths)" :key="mIdx"
+                        class="px-2 py-3 text-right border-r border-emerald-200 tabular-nums"
+                        :class="iqcCellClass(val, true)">
+                      {{ formatIqcVal(val, true) }}
+                    </td>
+                    <td class="px-3 py-3 text-right tabular-nums"
+                        :class="iqcCellClass(iqcMode === 'percent' ? iqcReport.grandTotal.avgPct : iqcReport.grandTotal.totalOut, true)">
+                      {{ formatIqcVal(iqcMode === 'percent' ? iqcReport.grandTotal.avgPct : iqcReport.grandTotal.totalOut, true) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="no-print text-center py-4 text-[11px] text-slate-400">
+      LabKPI Hub PWA • ออกแบบเพื่อห้องปฏิบัติการทางการแพทย์ • ข้อมูลประมวลผลสดจาก Google Sheets
+    </footer>
+  </div>
+
+  <!-- ==================== ADMIN SETTINGS MODAL ==================== -->
+  <div v-if="showSettings" class="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-display font-bold text-lg text-slate-800">⚙️ ตั้งค่าระบบ &amp; Sheet ID</h3>
+        <button @click="showSettings = false" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+
+      <!-- If Viewer logged in, ask Admin PIN to unlock settings -->
+      <div v-if="userRole !== 'admin'" class="space-y-3 py-2">
+        <p class="text-xs text-slate-600">คุณเข้าสู่ระบบด้วย Viewer PIN กรุณากรอก <strong>Admin PIN</strong> เพื่อแก้ไข Sheet ID หรือรหัสผ่าน</p>
+        <input v-model.trim="adminUnlockPin" type="password" @keyup.enter="unlockAdminSettings"
+               placeholder="กรอก Admin PIN"
+               class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-400" />
+        <div v-if="settingsError" class="text-xs text-rose-600">{{ settingsError }}</div>
+        <button @click="unlockAdminSettings" :disabled="settingsLoading"
+                class="w-full py-2.5 rounded-xl font-display font-semibold text-white bg-indigo-600 hover:bg-indigo-700 text-sm">
+          {{ settingsLoading ? 'กำลังตรวจสอบ...' : 'ปลดล็อกสิทธิ์ผู้ดูแลระบบ' }}
+        </button>
+      </div>
+
+      <!-- Admin Form -->
+      <div v-else class="space-y-4">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
+            <input v-model.trim="settingsForm.labName" type="text"
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-400" />
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
+            <div class="text-xs font-display font-bold text-sky-900">🔧 ไฟล์ KPI 1: อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</div>
+            <input v-model.trim="settingsForm.breakdownSheetId" type="text" placeholder="วาง URL เต็ม หรือ Sheet ID"
+                   class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs outline-none" />
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-600">เกณฑ์เป้าหมาย (&lt; %):</span>
+              <input v-model.number="settingsForm.breakdownTarget" type="number" step="0.1"
+                     class="w-20 px-2 py-1 rounded-lg border border-sky-200 bg-white text-center font-semibold" />
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-2">
+            <div class="text-xs font-display font-bold text-teal-900">🧪 ไฟล์ KPI 2: อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</div>
+            <input v-model.trim="settingsForm.iqcSheetId" type="text" placeholder="วาง URL เต็ม หรือ Sheet ID"
+                   class="w-full px-3 py-2 rounded-xl border border-teal-200 bg-white text-xs outline-none" />
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-600">เกณฑ์เป้าหมาย (&gt; %):</span>
+              <input v-model.number="settingsForm.iqcTarget" type="number" step="1"
+                     class="w-20 px-2 py-1 rounded-lg border border-teal-200 bg-white text-center font-semibold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">เปลี่ยน Viewer PIN (เว้นว่างถ้าไม่เปลี่ยน)</label>
+              <input v-model.trim="settingsForm.newViewerPin" type="password" placeholder="PIN ใหม่สำหรับเจ้าหน้าที่"
+                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">เปลี่ยน Admin PIN (เว้นว่างถ้าไม่เปลี่ยน)</label>
+              <input v-model.trim="settingsForm.newAdminPin" type="password" placeholder="PIN ใหม่สำหรับผู้ดูแล"
+                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div v-if="settingsError" class="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
+          {{ settingsError }}
+        </div>
+
+        <button @click="saveAdminSettings" :disabled="settingsLoading"
+                class="w-full py-2.5 rounded-xl font-display font-semibold text-white bg-gradient-to-r from-sky-600 to-teal-600 hover:opacity-95 shadow-md text-sm">
+          {{ settingsLoading ? 'กำลังตรวจสอบไฟล์และบันทึก...' : '💾 บันทึกการตั้งค่าทั้งหมด' }}
+        </button>
+
+        <!-- Magic Share Link & QR Code -->
+        <div class="border-t border-slate-200 pt-4 space-y-2.5">
+          <div class="font-display font-bold text-sm text-slate-800">📲 แชร์ลิงก์เข้าแอพให้กลุ่ม LINE (Magic Link)</div>
+          <p class="text-[11px] text-slate-500">
+            ส่งลิงก์นี้หรือให้เพื่อนร่วมงานสแกน QR Code เพื่อเชื่อมต่อเซิร์ฟเวอร์อัตโนมัติ (ปลอดภัยเพราะยังต้องกรอก Viewer PIN และไม่เปิดเผย GAS URL บน GitHub สาธารณะ)
+          </p>
+          <div class="flex gap-2">
+            <input :value="magicShareUrl" readonly
+                   class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] text-slate-600 outline-none" />
+            <button @click="copyMagicLink"
+                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">
+              📋 คัดลอก
+            </button>
+          </div>
+          <div class="flex justify-center pt-2">
+            <div ref="qrContainer" class="p-3 bg-white border border-slate-200 rounded-2xl shadow-sm"></div>
+          </div>
+          <div class="pt-2 text-center">
+            <button @click="showSettings = false; logout(); changeServerUrl();"
+                    class="text-xs text-rose-500 hover:text-rose-700 underline">
+              เปลี่ยนลิงก์เซิร์ฟเวอร์ (Google Apps Script URL)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
+
+// ปล่อยว่างไว้เพื่อไม่ให้ GAS URL โชว์บน GitHub Public (ตั้งค่าผ่านหน้าแอพหรือ Magic Link ?api=... แทน)
+const DEFAULT_API_URL = '';
+
+const THAI_MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
+const FISCAL_MONTH_NUMS = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+function getOrCreateClientId() {
+  let cid = localStorage.getItem('labkpi_client_id');
+  if (!cid) {
+    cid = 'c_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    localStorage.setItem('labkpi_client_id', cid);
+  }
+  return cid;
+}
+
+function getCurrentFiscalYearAD() {
+  const now = new Date();
+  return now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+function toISODate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseISODate(str) {
+  if (!str) return null;
+  const parts = str.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+// Count exact days belonging to month m (1..12) within [startDate, endDate]
+function countDaysInMonthWithinRange(startStr, endStr, monthNum) {
+  const s = parseISODate(startStr);
+  const e = parseISODate(endStr);
+  if (!s || !e || s > e) return 0;
+  let count = 0;
+  for (let yr = s.getFullYear(); yr <= e.getFullYear(); yr++) {
+    const mStart = new Date(yr, monthNum - 1, 1);
+    const mEnd = new Date(yr, monthNum, 0);
+    const effStart = mStart > s ? mStart : s;
+    const effEnd = mEnd < e ? mEnd : e;
+    if (effStart <= effEnd) {
+      count += Math.round((effEnd - effStart) / 86400000) + 1;
+    }
+  }
+  return count;
+}
+
+function countTotalDaysInRange(startStr, endStr) {
+  const s = parseISODate(startStr);
+  const e = parseISODate(endStr);
+  if (!s || !e || s > e) return 0;
+  return Math.round((e - s) / 86400000) + 1;
+}
+
+function buildDemoData() {
+  return {
+    breakdown: {
+      title: 'อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง',
+      targetPercent: 1.0,
+      departments: ['โลหิตวิทยา', 'เคมีคลินิก', 'ภูมิคุ้มกันวิทยา', 'จุลทรรศนศาสตร์คลินิก', 'จุลชีววิทยาคลินิก', 'ธนาคารเลือด'],
+      analyzers: [
+        { department: 'โลหิตวิทยา', name: 'Mindray, BC-760', serviceHoursDay: 24 },
+        { department: 'โลหิตวิทยา', name: 'Sysmex, CA620', serviceHoursDay: 24 },
+        { department: 'เคมีคลินิก', name: 'Mindray, SAL 6000 (BS-800)', serviceHoursDay: 24 },
+        { department: 'เคมีคลินิก', name: 'Wondfo® Fínecare™ FIA Meter Plus', serviceHoursDay: 24 },
+        { department: 'เคมีคลินิก', name: 'MultiSure GK Blood Glucose and Ketone', serviceHoursDay: 24 },
+        { department: 'เคมีคลินิก', name: 'Contour™ Plus Blood Glucose', serviceHoursDay: 24 },
+        { department: 'เคมีคลินิก', name: 'THE EDGE Blood Lactate', serviceHoursDay: 24 },
+        { department: 'ภูมิคุ้มกันวิทยา', name: 'Mindray, SAL 6000 (CL-2000i)', serviceHoursDay: 24 },
+        { department: 'จุลทรรศนศาสตร์คลินิก', name: 'URIT, US-1680', serviceHoursDay: 24 },
+        { department: 'จุลทรรศนศาสตร์คลินิก', name: 'KEYU®, KU-F600', serviceHoursDay: 24 }
+      ],
+      logs: [
+        { date: '2026-05-05', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 1.0, ref: '' },
+        { date: '2026-05-20', department: 'เคมีคลินิก', analyzer: 'Mindray, SAL 6000 (BS-800)', downHours: 0.5, ref: '' },
+        { date: '2026-06-02', department: 'เคมีคลินิก', analyzer: 'Mindray, SAL 6000 (BS-800)', downHours: 4.0, ref: '' },
+        { date: '2026-06-02', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 4.5, ref: '' },
+        { date: '2026-06-10', department: 'เคมีคลินิก', analyzer: 'Mindray, SAL 6000 (BS-800)', downHours: 0.5, ref: '' },
+        { date: '2026-07-14', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 1.5, ref: '' },
+        { date: '2026-07-23', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 0.25, ref: '' },
+        { date: '2026-09-10', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 0.0833, ref: '5 นาที' },
+        { date: '2026-09-30', department: 'จุลทรรศนศาสตร์คลินิก', analyzer: 'URIT, US-1680', downHours: 1.0, ref: 'Cal Strip' },
+        { date: '2026-12-02', department: 'เคมีคลินิก', analyzer: 'Mindray, SAL 6000 (BS-800)', downHours: 5.0, ref: 'เศษ parafilm ติดในราง' },
+        { date: '2026-12-02', department: 'ภูมิคุ้มกันวิทยา', analyzer: 'Mindray, SAL 6000 (CL-2000i)', downHours: 6.0, ref: 'เศษ parafilm ติดในราง' }
+      ]
+    },
+    iqc: {
+      title: 'อัตราผล IQC ผ่านเกณฑ์ที่กำหนด',
+      targetPercent: 80.0,
+      departments: ['โลหิตวิทยา', 'เคมีคลินิก', 'ภูมิคุ้มกันวิทยา', 'จุลทรรศนศาสตร์คลินิก', 'จุลชีววิทยาคลินิก', 'ธนาคารเลือด'],
+      metaItems: [
+        { department: 'โลหิตวิทยา', testItem: 'CBC', targetFreqMonth: 60 },
+        { department: 'โลหิตวิทยา', testItem: 'PT', targetFreqMonth: 40 },
+        { department: 'โลหิตวิทยา', testItem: 'PTT', targetFreqMonth: 40 },
+        { department: 'เคมีคลินิก', testItem: 'Glucose', targetFreqMonth: 40 },
+        { department: 'เคมีคลินิก', testItem: 'Uric Acid', targetFreqMonth: 40 },
+        { department: 'เคมีคลินิก', testItem: 'Cholesterol', targetFreqMonth: 40 },
+        { department: 'เคมีคลินิก', testItem: 'ALP (Alkaline Phosphatase)', targetFreqMonth: 40 },
+        { department: 'เคมีคลินิก', testItem: 'AST (SGOT)', targetFreqMonth: 40 },
+        { department: 'ภูมิคุ้มกันวิทยา', testItem: 'HIV', targetFreqMonth: 60 },
+        { department: 'ภูมิคุ้มกันวิทยา', testItem: 'HBsAg', targetFreqMonth: 40 },
+        { department: 'จุลทรรศนศาสตร์คลินิก', testItem: 'Urine examination', targetFreqMonth: 80 },
+        { department: 'จุลชีววิทยาคลินิก', testItem: 'Gram stain', targetFreqMonth: 2 },
+        { department: 'ธนาคารเลือด', testItem: 'ABO blood gr', targetFreqMonth: 120 }
+      ],
+      logs: [
+        { date: '2026-10-12', department: 'เคมีคลินิก', testItem: 'ALP (Alkaline Phosphatase)', outCount: 6, ref: '' },
+        { date: '2026-10-18', department: 'เคมีคลินิก', testItem: 'Uric Acid', outCount: 4, ref: '' },
+        { date: '2026-10-21', department: 'โลหิตวิทยา', testItem: 'CBC', outCount: 3, ref: '' },
+        { date: '2026-10-25', department: 'โลหิตวิทยา', testItem: 'PT', outCount: 2, ref: '' },
+        { date: '2026-06-15', department: 'เคมีคลินิก', testItem: 'Cholesterol', outCount: 5, ref: '' },
+        { date: '2026-08-11', department: 'โลหิตวิทยา', testItem: 'PTT', outCount: 2, ref: '' }
+      ]
+    }
+  };
+}
+
+createApp({
+  setup() {
+    // Auth & Connection State
+    const apiUrl = ref(localStorage.getItem('labkpi_api_url') || DEFAULT_API_URL);
+    const inputApiUrl = ref(apiUrl.value);
+    const authStep = ref('connect'); // connect | init | login
+    const isAuthenticated = ref(false);
+    const isDemo = ref(false);
+    const userRole = ref('viewer');
+    const activePin = ref('');
+    const inputPin = ref('');
+    const rememberPin = ref(true);
+    const authLoading = ref(false);
+    const authError = ref('');
+    const labName = ref(localStorage.getItem('labkpi_lab_name') || 'กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์');
+
+    const setupForm = reactive({
+      labName: 'กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์',
+      viewerPin: '',
+      adminPin: '',
+      breakdownSheetId: '',
+      iqcSheetId: '',
+      breakdownTarget: 1.0,
+      iqcTarget: 80.0
+    });
+
+    // Main App State
+    const activeTab = ref('overview');
+    const initialLoading = ref(false);
+    const syncing = ref(false);
+    const lastUpdated = ref('');
+    const rawData = reactive({ breakdown: null, iqc: null });
+
+    // Fiscal Year & Date Range State (Default: Current Fiscal Year)
+    const fyAD = getCurrentFiscalYearAD();
+    const startDate = ref(`${fyAD}-10-01`);
+    const endDate = ref(`${fyAD + 1}-09-30`);
+    const activePreset = ref('fy_cur');
+
+    const fiscalPresets = computed(() => {
+      const curBE = fyAD + 544; // e.g. 2026-10 -> FY 2570
+      return [
+        { id: 'fy_cur', label: `ปีงบ ${curBE} (ปัจจุบัน)`, start: `${fyAD}-10-01`, end: `${fyAD + 1}-09-30` },
+        { id: 'fy_prev', label: `ปีงบ ${curBE - 1}`, start: `${fyAD - 1}-10-01`, end: `${fyAD}-09-30` },
+        { id: 'fy_prev2', label: `ปีงบ ${curBE - 2}`, start: `${fyAD - 2}-10-01`, end: `${fyAD - 1}-09-30` },
+        { id: 'q1', label: 'Q1 (ต.ค.-ธ.ค.)', start: `${fyAD}-10-01`, end: `${fyAD}-12-31` },
+        { id: 'q2', label: 'Q2 (ม.ค.-มี.ค.)', start: `${fyAD + 1}-01-01`, end: `${fyAD + 1}-03-31` },
+        { id: 'q3', label: 'Q3 (เม.ย.-มิ.ย.)', start: `${fyAD + 1}-04-01`, end: `${fyAD + 1}-06-30` },
+        { id: 'q4', label: 'Q4 (ก.ค.-ก.ย.)', start: `${fyAD + 1}-07-01`, end: `${fyAD + 1}-09-30` }
+      ];
+    });
+
+    function applyPreset(p) {
+      activePreset.value = p.id;
+      startDate.value = p.start;
+      endDate.value = p.end;
+    }
+
+    // Breakdown View State
+    const bdMode = ref('hours'); // 'hours' | 'percent'
+    const bdChartDept = ref('ALL');
+    const expandedBdDepts = reactive({});
+    const bdChartCanvas = ref(null);
+    let bdChartInstance = null;
+
+    // IQC View State
+    const iqcMode = ref('percent'); // 'percent' | 'out'
+    const iqcChartDept = ref('ALL');
+    const iqcIncludeCurrentMonth = ref(false);
+    const iqcSearch = ref('');
+    const expandedIqcDepts = reactive({});
+    const iqcChartCanvas = ref(null);
+    let iqcChartInstance = null;
+
+    // Settings Modal State
+    const showSettings = ref(false);
+    const adminUnlockPin = ref('');
+    const settingsLoading = ref(false);
+    const settingsError = ref('');
+    const qrContainer = ref(null);
+    const settingsForm = reactive({
+      labName: '',
+      breakdownSheetId: '',
+      breakdownTarget: 1.0,
+      iqcSheetId: '',
+      iqcTarget: 80.0,
+      newViewerPin: '',
+      newAdminPin: ''
+    });
+
+    // Toast & PWA Install
+    const toast = reactive({ show: false, message: '', type: 'success' });
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      toast.message = msg;
+      toast.type = type;
+      toast.show = true;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.show = false; }, 3400);
+    }
+
+    const deferredPrompt = ref(null);
+    function installPwa() {
+      if (!deferredPrompt.value) return;
+      deferredPrompt.value.prompt();
+      deferredPrompt.value.userChoice.then(() => { deferredPrompt.value = null; });
+    }
+
+    // API Helper (POST text/plain to bypass GAS CORS preflight cleanly)
+    async function callApi(payload) {
+      if (!apiUrl.value) throw new Error('ยังไม่ได้ระบุ API URL');
+      const res = await fetch(apiUrl.value, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, clientId: getOrCreateClientId() })
+      });
+      if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
+      return await res.json();
+    }
+
+    // Connection & Auth Flows
+    async function connectApiUrl() {
+      authError.value = '';
+      if (!inputApiUrl.value.startsWith('https://script.google.com/')) {
+        authError.value = 'URL ควรขึ้นต้นด้วย https://script.google.com/macros/s/...';
+        return;
+      }
+      authLoading.value = true;
+      try {
+        apiUrl.value = inputApiUrl.value;
+        const res = await callApi({ action: 'status' });
+        if (!res.ok) throw new Error(res.error || 'เชื่อมต่อไม่สำเร็จ');
+        localStorage.setItem('labkpi_api_url', apiUrl.value);
+        if (res.labName) {
+          labName.value = res.labName;
+          localStorage.setItem('labkpi_lab_name', res.labName);
+        }
+        authStep.value = res.initialized ? 'login' : 'init';
+      } catch (e) {
+        authError.value = 'ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบว่า Deploy Web App เป็น "Anyone" แล้ว (' + e.message + ')';
+      } finally {
+        authLoading.value = false;
+      }
+    }
+
+    async function submitInitSetup() {
+      authError.value = '';
+      authLoading.value = true;
+      try {
+        const res = await callApi({ action: 'init_setup', ...setupForm });
+        if (!res.ok) throw new Error(res.error || 'ตั้งค่าไม่สำเร็จ');
+        activePin.value = setupForm.adminPin;
+        userRole.value = 'admin';
+        labName.value = setupForm.labName;
+        localStorage.setItem('labkpi_saved_pin', setupForm.adminPin);
+        localStorage.setItem('labkpi_lab_name', setupForm.labName);
+        isAuthenticated.value = true;
+        showToast('ตั้งค่าระบบสำเร็จ! กำลังโหลดข้อมูล KPI');
+        await fetchAllData(true);
+      } catch (e) {
+        authError.value = e.message;
+      } finally {
+        authLoading.value = false;
+      }
+    }
+
+    async function submitLogin() {
+      authError.value = '';
+      authLoading.value = true;
+      try {
+        const res = await callApi({ action: 'auth', pin: inputPin.value });
+        if (!res.ok) throw new Error(res.error || 'รหัส PIN ไม่ถูกต้อง');
+        activePin.value = inputPin.value;
+        userRole.value = res.role;
+        if (res.labName) {
+          labName.value = res.labName;
+          localStorage.setItem('labkpi_lab_name', res.labName);
+        }
+        if (rememberPin.value) {
+          localStorage.setItem('labkpi_saved_pin', inputPin.value);
+        } else {
+          localStorage.removeItem('labkpi_saved_pin');
+        }
+        isAuthenticated.value = true;
+        loadFromLocalCacheFirst();
+        await fetchAllData(false);
+      } catch (e) {
+        authError.value = e.message;
+      } finally {
+        authLoading.value = false;
+      }
+    }
+
+    function loadFromLocalCacheFirst() {
+      try {
+        const cached = localStorage.getItem('labkpi_data_cache');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.data) {
+            rawData.breakdown = parsed.data.breakdown || null;
+            rawData.iqc = parsed.data.iqc || null;
+            lastUpdated.value = (parsed.fetchedAt || '') + ' (แคช)';
+            initialLoading.value = false;
+            return true;
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function fetchAllData(forceRefresh = false) {
+      if (isDemo.value) {
+        showToast('กำลังแสดงข้อมูลตัวอย่าง (Demo Mode)');
+        return;
+      }
+      const hasCached = Boolean(rawData.breakdown || rawData.iqc);
+      if (!hasCached) initialLoading.value = true;
+      syncing.value = true;
+      try {
+        const res = await callApi({ action: 'get_data', pin: activePin.value, forceRefresh });
+        if (!res.ok) {
+          if (res.code === 'UNAUTHORIZED') {
+            logout();
+            authError.value = 'รหัส PIN หมดอายุหรือถูกเปลี่ยน กรุณาเข้าสู่ระบบใหม่';
+            return;
+          }
+          throw new Error(res.error || 'ดึงข้อมูลไม่สำเร็จ');
+        }
+        if (res.role) userRole.value = res.role;
+        rawData.breakdown = res.data.breakdown;
+        rawData.iqc = res.data.iqc;
+        if (res.labName) labName.value = res.labName;
+        lastUpdated.value = res.fetchedAt || '';
+        localStorage.setItem('labkpi_data_cache', JSON.stringify({ data: res.data, fetchedAt: res.fetchedAt }));
+        if (forceRefresh) showToast('อัปเดตข้อมูลล่าสุดจาก Google Sheets แล้ว');
+        if (res.errors && res.errors.length) showToast(res.errors.join(' | '), 'error');
+      } catch (e) {
+        showToast('ไม่สามารถซิงค์ข้อมูลได้: ' + e.message, 'error');
+      } finally {
+        initialLoading.value = false;
+        syncing.value = false;
+      }
+    }
+
+    function enterDemoMode() {
+      isDemo.value = true;
+      isAuthenticated.value = true;
+      userRole.value = 'viewer';
+      const demo = buildDemoData();
+      rawData.breakdown = demo.breakdown;
+      rawData.iqc = demo.iqc;
+      lastUpdated.value = 'Demo Data';
+      showToast('เข้าสู่โหมดทดลองใช้งานด้วยข้อมูลตัวอย่าง');
+    }
+
+    function changeServerUrl() {
+      localStorage.removeItem('labkpi_api_url');
+      localStorage.removeItem('labkpi_saved_pin');
+      authStep.value = 'connect';
+      authError.value = '';
+    }
+
+    function logout() {
+      isAuthenticated.value = false;
+      isDemo.value = false;
+      activePin.value = '';
+      inputPin.value = '';
+      localStorage.removeItem('labkpi_saved_pin');
+      authStep.value = apiUrl.value ? 'login' : 'connect';
+    }
+
+    // Settings Modal
+    const magicShareUrl = computed(() => {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?api=${encodeURIComponent(apiUrl.value)}`;
+    });
+
+    function renderQrCode() {
+      nextTick(() => {
+        if (!qrContainer.value || typeof QRCode === 'undefined') return;
+        qrContainer.value.innerHTML = '';
+        new QRCode(qrContainer.value, {
+          text: magicShareUrl.value,
+          width: 150,
+          height: 150,
+          colorDark: '#0F172A',
+          colorLight: '#FFFFFF'
+        });
+      });
+    }
+
+    async function openSettingsModal() {
+      settingsError.value = '';
+      adminUnlockPin.value = '';
+      showSettings.value = true;
+      if (userRole.value === 'admin') {
+        await loadAdminSettings();
+      }
+    }
+
+    async function unlockAdminSettings() {
+      settingsError.value = '';
+      settingsLoading.value = true;
+      try {
+        const res = await callApi({ action: 'get_settings', pin: adminUnlockPin.value });
+        if (!res.ok) throw new Error(res.error || 'Admin PIN ไม่ถูกต้อง');
+        activePin.value = adminUnlockPin.value;
+        userRole.value = 'admin';
+        Object.assign(settingsForm, res.settings, { newViewerPin: '', newAdminPin: '' });
+        renderQrCode();
+      } catch (e) {
+        settingsError.value = e.message;
+      } finally {
+        settingsLoading.value = false;
+      }
+    }
+
+    async function loadAdminSettings() {
+      settingsLoading.value = true;
+      try {
+        const res = await callApi({ action: 'get_settings', pin: activePin.value });
+        if (!res.ok) throw new Error(res.error);
+        Object.assign(settingsForm, res.settings, { newViewerPin: '', newAdminPin: '' });
+        renderQrCode();
+      } catch (e) {
+        settingsError.value = e.message;
+      } finally {
+        settingsLoading.value = false;
+      }
+    }
+
+    async function saveAdminSettings() {
+      settingsError.value = '';
+      settingsLoading.value = true;
+      try {
+        const res = await callApi({ action: 'save_settings', pin: activePin.value, ...settingsForm });
+        if (!res.ok) throw new Error(res.error || 'บันทึกไม่สำเร็จ');
+        if (settingsForm.newAdminPin) {
+          activePin.value = settingsForm.newAdminPin;
+          if (localStorage.getItem('labkpi_saved_pin')) {
+            localStorage.setItem('labkpi_saved_pin', settingsForm.newAdminPin);
+          }
+        }
+        showSettings.value = false;
+        showToast('บันทึก Sheet ID และการตั้งค่าเรียบร้อยแล้ว');
+        await fetchAllData(true);
+      } catch (e) {
+        settingsError.value = e.message;
+      } finally {
+        settingsLoading.value = false;
+      }
+    }
+
+    function copyMagicLink() {
+      navigator.clipboard.writeText(magicShareUrl.value)
+        .then(() => showToast('คัดลอกลิงก์เชื่อมต่อ (Magic Link) แล้ว ส่งเข้ากลุ่ม LINE ได้เลย'))
+        .catch(() => showToast('คัดลอกไม่สำเร็จ กรุณากดคัดลอกจากช่องข้อความ', 'error'));
+    }
+
+    /* ======================== CLIENT-SIDE ENGINE: BREAKDOWN ======================== */
+    const breakdownReport = computed(() => {
+      const src = rawData.breakdown;
+      if (!src) {
+        return {
+          departments: [],
+          grandTotal: { hoursMonths: Array(12).fill(0), pctMonths: Array(12).fill(0), totalHours: 0, totalPct: 0 },
+          maxMonthHours: 1,
+          incidentCount: 0
+        };
+      }
+      const sStr = startDate.value;
+      const eStr = endDate.value;
+      const totalDays = countTotalDaysInRange(sStr, eStr);
+      const daysPerMonth = FISCAL_MONTH_NUMS.map(m => countDaysInMonthWithinRange(sStr, eStr, m));
+
+      const filteredLogs = (src.logs || []).filter(l => l.date >= sStr && l.date <= eStr);
+
+      let allServiceHrsDay = 0;
+      (src.analyzers || []).forEach(a => { allServiceHrsDay += (Number(a.serviceHoursDay) || 24); });
+
+      const departments = (src.departments || []).map(dept => {
+        const deptAnalyzers = (src.analyzers || []).filter(a => a.department === dept);
+        const list = deptAnalyzers.length ? deptAnalyzers : [{ department: dept, name: '-', serviceHoursDay: 0 }];
+        const deptHrsDay = deptAnalyzers.reduce((acc, a) => acc + (Number(a.serviceHoursDay) || 24), 0);
+
+        const analyzers = list.map(an => {
+          const hrsDay = Number(an.serviceHoursDay) || 0;
+          const anLogs = an.name === '-' ? [] : filteredLogs.filter(l => l.department === dept && l.analyzer === an.name);
+          const hoursMonths = FISCAL_MONTH_NUMS.map(m => {
+            return anLogs.filter(l => Number(l.date.slice(5, 7)) === m).reduce((sum, l) => sum + l.downHours, 0);
+          });
+          const pctMonths = hoursMonths.map((h, i) => {
+            const denom = daysPerMonth[i] * hrsDay;
+            return denom > 0 ? (h / denom) * 100 : 0;
+          });
+          const totalHours = hoursMonths.reduce((a, b) => a + b, 0);
+          const totalDenom = totalDays * hrsDay;
+          const totalPct = totalDenom > 0 ? (totalHours / totalDenom) * 100 : 0;
+          return { name: an.name, serviceHoursDay: hrsDay, hoursMonths, pctMonths, totalHours, totalPct };
+        });
+
+        const deptLogs = filteredLogs.filter(l => l.department === dept);
+        const hoursMonths = FISCAL_MONTH_NUMS.map(m => {
+          return deptLogs.filter(l => Number(l.date.slice(5, 7)) === m).reduce((sum, l) => sum + l.downHours, 0);
+        });
+        const pctMonths = hoursMonths.map((h, i) => {
+          const denom = daysPerMonth[i] * deptHrsDay;
+          return denom > 0 ? (h / denom) * 100 : 0;
+        });
+        const totalHours = hoursMonths.reduce((a, b) => a + b, 0);
+        const totalDenom = totalDays * deptHrsDay;
+        const totalPct = totalDenom > 0 ? (totalHours / totalDenom) * 100 : 0;
+
+        return { dept, analyzers, hoursMonths, pctMonths, totalHours, totalPct };
+      });
+
+      const grandHoursMonths = FISCAL_MONTH_NUMS.map(m => {
+        return filteredLogs.filter(l => Number(l.date.slice(5, 7)) === m).reduce((sum, l) => sum + l.downHours, 0);
+      });
+      const grandPctMonths = grandHoursMonths.map((h, i) => {
+        const denom = daysPerMonth[i] * allServiceHrsDay;
+        return denom > 0 ? (h / denom) * 100 : 0;
+      });
+      const grandTotalHours = grandHoursMonths.reduce((a, b) => a + b, 0);
+      const grandTotalDenom = totalDays * allServiceHrsDay;
+      const grandTotalPct = grandTotalDenom > 0 ? (grandTotalHours / grandTotalDenom) * 100 : 0;
+      const maxMonthHours = Math.max(1, ...grandHoursMonths);
+
+      return {
+        departments,
+        grandTotal: { hoursMonths: grandHoursMonths, pctMonths: grandPctMonths, totalHours: grandTotalHours, totalPct: grandTotalPct },
+        maxMonthHours,
+        incidentCount: filteredLogs.length
+      };
+    });
+
+    const breakdownSummary = computed(() => {
+      if (!rawData.breakdown) return { configured: false };
+      const target = Number(rawData.breakdown.targetPercent) || 1.0;
+      const pct = breakdownReport.value.grandTotal.totalPct;
+      const hrs = breakdownReport.value.grandTotal.totalHours;
+      return {
+        configured: true,
+        target,
+        pass: pct < target,
+        rateText: pct === 0 ? '0.0%' : `${pct.toFixed(2)}%`,
+        hoursText: hrs === 0 ? '0' : hrs.toFixed(2),
+        incidentCount: breakdownReport.value.incidentCount
+      };
+    });
+
+    /* ======================== CLIENT-SIDE ENGINE: IQC ======================== */
+    const iqcReport = computed(() => {
+      const src = rawData.iqc;
+      if (!src) {
+        return {
+          departments: [],
+          grandTotal: { pctMonths: Array(12).fill(null), outMonths: Array(12).fill(null), avgPct: null, totalOut: 0 },
+          completedMonths: 0
+        };
+      }
+      const sDate = parseISODate(startDate.value);
+      const eDate = parseISODate(endDate.value);
+      const today = new Date();
+      const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      // For each fiscal month (Oct..Sep), compute effective window relative to startDate..endDate
+      const monthWindows = FISCAL_MONTH_NUMS.map(m => {
+        if (!sDate || !eDate) return null;
+        const yr = sDate.getFullYear() + (m < (sDate.getMonth() + 1) ? 1 : 0);
+        const mStart = new Date(yr, m - 1, 1);
+        const mEnd = new Date(yr, m, 0);
+        const effStart = mStart > sDate ? mStart : sDate;
+        const effEnd = mEnd < eDate ? mEnd : eDate;
+        if (effStart > effEnd) return null;
+
+        if (iqcIncludeCurrentMonth.value) {
+          // Show up to current month; hide strictly future months
+          if (mStart > todayMidnight) return null;
+        } else {
+          // Match Google Sheets Report: hide month if EOMONTH >= TODAY()
+          if (mEnd >= todayMidnight) return null;
+        }
+        return { start: toISODate(effStart), end: toISODate(effEnd) };
+      });
+
+      const completedMonths = monthWindows.filter(Boolean).length;
+      const allLogs = src.logs || [];
+      const allTargetFreq = (src.metaItems || []).reduce((sum, x) => sum + (Number(x.targetFreqMonth) || 0), 0);
+
+      const departments = (src.departments || []).map(dept => {
+        const deptMeta = (src.metaItems || []).filter(x => x.department === dept);
+        const deptTarget = deptMeta.reduce((sum, x) => sum + (Number(x.targetFreqMonth) || 0), 0);
+
+        const items = deptMeta.map(meta => {
+          const t = Number(meta.targetFreqMonth) || 0;
+          const outMonths = monthWindows.map(win => {
+            if (!win) return null;
+            return allLogs
+              .filter(l => l.department === dept && l.testItem === meta.testItem && l.date >= win.start && l.date <= win.end)
+              .reduce((sum, l) => sum + l.outCount, 0);
+          });
+          const pctMonths = outMonths.map(out => {
+            if (out === null || t === 0) return null;
+            return Math.max(0, ((t - out) / t) * 100);
+          });
+          const validPcts = pctMonths.filter(v => v !== null);
+          const avgPct = validPcts.length ? validPcts.reduce((a, b) => a + b, 0) / validPcts.length : null;
+          const totalOut = outMonths.filter(v => v !== null).reduce((a, b) => a + b, 0);
+          return { name: meta.testItem, targetFreq: t, outMonths, pctMonths, avgPct, totalOut };
+        });
+
+        const outMonths = monthWindows.map(win => {
+          if (!win) return null;
+          return allLogs
+            .filter(l => l.department === dept && l.date >= win.start && l.date <= win.end)
+            .reduce((sum, l) => sum + l.outCount, 0);
+        });
+        const pctMonths = outMonths.map(out => {
+          if (out === null || deptTarget === 0) return null;
+          return Math.max(0, ((deptTarget - out) / deptTarget) * 100);
+        });
+        const validPcts = pctMonths.filter(v => v !== null);
+        const avgPct = validPcts.length ? validPcts.reduce((a, b) => a + b, 0) / validPcts.length : null;
+        const totalOut = outMonths.filter(v => v !== null).reduce((a, b) => a + b, 0);
+
+        return { dept, items, outMonths, pctMonths, avgPct, totalOut };
+      });
+
+      const grandOutMonths = monthWindows.map(win => {
+        if (!win) return null;
+        return allLogs
+          .filter(l => l.date >= win.start && l.date <= win.end)
+          .reduce((sum, l) => sum + l.outCount, 0);
+      });
+      const grandPctMonths = grandOutMonths.map(out => {
+        if (out === null || allTargetFreq === 0) return null;
+        return Math.max(0, ((allTargetFreq - out) / allTargetFreq) * 100);
+      });
+      const validGrandPcts = grandPctMonths.filter(v => v !== null);
+      const grandAvgPct = validGrandPcts.length ? validGrandPcts.reduce((a, b) => a + b, 0) / validGrandPcts.length : null;
+      const grandTotalOut = grandOutMonths.filter(v => v !== null).reduce((a, b) => a + b, 0);
+
+      return {
+        departments,
+        grandTotal: { pctMonths: grandPctMonths, outMonths: grandOutMonths, avgPct: grandAvgPct, totalOut: grandTotalOut },
+        completedMonths
+      };
+    });
+
+    const filteredIqcDepartments = computed(() => {
+      const q = iqcSearch.value.toLowerCase();
+      if (!q) return iqcReport.value.departments;
+      return iqcReport.value.departments
+        .map(d => ({
+          ...d,
+          items: d.items.filter(it => it.name.toLowerCase().includes(q) || d.dept.toLowerCase().includes(q))
+        }))
+        .filter(d => d.items.length > 0);
+    });
+
+    const iqcSummary = computed(() => {
+      if (!rawData.iqc) return { configured: false };
+      const target = Number(rawData.iqc.targetPercent) || 80.0;
+      const avg = iqcReport.value.grandTotal.avgPct;
+      const out = iqcReport.value.grandTotal.totalOut;
+      return {
+        configured: true,
+        target,
+        pass: avg === null ? true : avg >= target,
+        rateText: avg === null ? 'ยังไม่มีข้อมูล' : `${avg.toFixed(1)}%`,
+        outText: out.toLocaleString(),
+        completedMonths: iqcReport.value.completedMonths
+      };
+    });
+
+    /* ======================== FORMATTING & STYLING HELPERS ======================== */
+    function miniBarHeight(val, maxVal) {
+      if (!val || val <= 0) return '10%';
+      return Math.max(18, Math.round((val / maxVal) * 100)) + '%';
+    }
+
+    function formatBdVal(val, showPercentSign) {
+      if (val === null || val === undefined) return '';
+      if (val === 0) return '0';
+      if (bdMode.value === 'hours') return val.toFixed(2);
+      return showPercentSign ? `${val.toFixed(1)}%` : val.toFixed(1);
+    }
+
+    function bdCellClass(val, isSummaryRow = false) {
+      if (val === 0) return 'text-slate-400 font-normal';
+      if (val > 0) return 'bg-amber-100/90 text-[#0369A1] font-bold';
+      return '';
+    }
+
+    function formatIqcVal(val, showPercentSign) {
+      if (val === null || val === undefined) return '';
+      if (iqcMode.value === 'out') return Math.round(val).toLocaleString();
+      return showPercentSign ? `${val.toFixed(1)}%` : val.toFixed(1);
+    }
+
+    function iqcCellClass(val) {
+      if (val === null || val === undefined) return 'text-slate-300';
+      if (iqcMode.value === 'out') {
+        return val === 0 ? 'text-slate-400 font-normal' : 'bg-amber-100/90 text-[#0369A1] font-bold';
+      }
+      const target = iqcSummary.value.target || 80;
+      if (val < target) return 'bg-rose-100 text-rose-700 font-bold';
+      if (val < 100) return 'bg-amber-100/90 text-[#0369A1] font-bold';
+      return 'text-slate-400 font-normal';
+    }
+
+    function formatThaiDate(iso) {
+      const d = parseISODate(iso);
+      if (!d) return iso;
+      const mNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      return `${d.getDate()} ${mNames[d.getMonth()]} ${d.getFullYear() + 543}`;
+    }
+
+    // Expand / Collapse helpers
+    const allBdExpanded = computed(() => {
+      const depts = breakdownReport.value.departments;
+      return depts.length > 0 && depts.every(d => expandedBdDepts[d.dept]);
+    });
+    function toggleBdDept(dept) { expandedBdDepts[dept] = !expandedBdDepts[dept]; }
+    function toggleAllBdDepts() {
+      const next = !allBdExpanded.value;
+      breakdownReport.value.departments.forEach(d => { expandedBdDepts[d.dept] = next; });
+    }
+
+    const allIqcExpanded = computed(() => {
+      const depts = iqcReport.value.departments;
+      return depts.length > 0 && depts.every(d => expandedIqcDepts[d.dept]);
+    });
+    function toggleIqcDept(dept) { expandedIqcDepts[dept] = !expandedIqcDepts[dept]; }
+    function toggleAllIqcDepts() {
+      const next = !allIqcExpanded.value;
+      iqcReport.value.departments.forEach(d => { expandedIqcDepts[d.dept] = next; });
+    }
+
+    /* ======================== CHARTS (Chart.js) ======================== */
+    function renderBdChart() {
+      if (activeTab.value !== 'breakdown' || !bdChartCanvas.value || !rawData.breakdown) return;
+      if (bdChartInstance) { bdChartInstance.destroy(); bdChartInstance = null; }
+
+      const isHours = bdMode.value === 'hours';
+      let series = [];
+      if (bdChartDept.value === 'ALL') {
+        series = isHours ? breakdownReport.value.grandTotal.hoursMonths : breakdownReport.value.grandTotal.pctMonths;
+      } else {
+        const found = breakdownReport.value.departments.find(d => d.dept === bdChartDept.value);
+        series = found ? (isHours ? found.hoursMonths : found.pctMonths) : Array(12).fill(0);
+      }
+
+      const datasets = [{
+        label: isHours ? 'ชั่วโมงขัดข้อง (ชั่วโมง)' : 'อัตราขัดข้อง (%)',
+        data: series.map(v => Number(v.toFixed(2))),
+        backgroundColor: 'rgba(56, 189, 248, 0.72)',
+        borderColor: '#0284C7',
+        borderWidth: 1.5,
+        borderRadius: 8
+      }];
+
+      if (!isHours) {
+        datasets.push({
+          type: 'line',
+          label: `เกณฑ์เป้าหมาย (< ${breakdownSummary.value.target}%)`,
+          data: Array(12).fill(breakdownSummary.value.target),
+          borderColor: '#F43F5E',
+          borderDash: [5, 5],
+          borderWidth: 2,
+          pointRadius: 0
+        });
+      }
+
+      bdChartInstance = new Chart(bdChartCanvas.value, {
+        type: 'bar',
+        data: { labels: THAI_MONTHS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { font: { family: 'Sarabun' } } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderIqcChart() {
+      if (activeTab.value !== 'iqc' || !iqcChartCanvas.value || !rawData.iqc) return;
+      if (iqcChartInstance) { iqcChartInstance.destroy(); iqcChartInstance = null; }
+
+      const isPct = iqcMode.value === 'percent';
+      let series = [];
+      if (iqcChartDept.value === 'ALL') {
+        series = isPct ? iqcReport.value.grandTotal.pctMonths : iqcReport.value.grandTotal.outMonths;
+      } else {
+        const found = iqcReport.value.departments.find(d => d.dept === iqcChartDept.value);
+        series = found ? (isPct ? found.pctMonths : found.outMonths) : Array(12).fill(null);
+      }
+
+      const target = iqcSummary.value.target || 80;
+      const datasets = [{
+        label: isPct ? 'อัตราผ่านเกณฑ์ (%)' : 'จำนวนครั้งที่อยู่นอกเกณฑ์',
+        data: series.map(v => v === null ? null : Number(v.toFixed(1))),
+        backgroundColor: series.map(v => {
+          if (v === null) return 'rgba(226,232,240,0.4)';
+          if (isPct) return v < target ? 'rgba(244, 63, 94, 0.75)' : 'rgba(45, 212, 191, 0.78)';
+          return 'rgba(251, 191, 36, 0.8)';
+        }),
+        borderColor: isPct ? '#0D9488' : '#D97706',
+        borderWidth: 1.5,
+        borderRadius: 8
+      }];
+
+      if (isPct) {
+        datasets.push({
+          type: 'line',
+          label: `เกณฑ์เป้าหมาย (> ${target}%)`,
+          data: Array(12).fill(target),
+          borderColor: '#F43F5E',
+          borderDash: [5, 5],
+          borderWidth: 2,
+          pointRadius: 0
+        });
+      }
+
+      iqcChartInstance = new Chart(iqcChartCanvas.value, {
+        type: 'bar',
+        data: { labels: THAI_MONTHS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { font: { family: 'Sarabun' } } } },
+          scales: {
+            y: { beginAtZero: true, max: isPct ? 105 : undefined, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    watch([activeTab, bdMode, bdChartDept, startDate, endDate, () => rawData.breakdown], () => {
+      nextTick(renderBdChart);
+    });
+    watch([activeTab, iqcMode, iqcChartDept, iqcIncludeCurrentMonth, startDate, endDate, () => rawData.iqc], () => {
+      nextTick(renderIqcChart);
+    });
+
+    /* ======================== EXPORT: EXCEL, CSV, PDF ======================== */
+    function buildBreakdownExportRows() {
+      const isHours = bdMode.value === 'hours';
+      const rows = [
+        ['อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง'],
+        [`หน่วยงาน: ${labName.value}`],
+        [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isHours ? 'จำนวนชั่วโมงขัดข้องรวมสะสม (ชั่วโมง)' : 'อัตราเครื่องมือขัดข้อง (%)'}`],
+        [],
+        ['ลำดับ', 'หน่วยงาน / แผนก', 'เครื่องตรวจวิเคราะห์', ...THAI_MONTHS, isHours ? 'รวม (ชั่วโมง)' : 'รวมเฉลี่ย (%)']
+      ];
+      breakdownReport.value.departments.forEach((d, idx) => {
+        d.analyzers.forEach((an, aIdx) => {
+          const vals = (isHours ? an.hoursMonths : an.pctMonths).map(v => Number(v.toFixed(isHours ? 2 : 1)));
+          const tot = Number((isHours ? an.totalHours : an.totalPct).toFixed(isHours ? 2 : 1));
+          rows.push([aIdx === 0 ? idx + 1 : '', aIdx === 0 ? d.dept : '', an.name, ...vals, tot]);
+        });
+        const dVals = (isHours ? d.hoursMonths : d.pctMonths).map(v => Number(v.toFixed(isHours ? 2 : 1)));
+        const dTot = Number((isHours ? d.totalHours : d.totalPct).toFixed(isHours ? 2 : 1));
+        rows.push(['', 'รวม ' + d.dept, '', ...dVals, dTot]);
+      });
+      const gVals = (isHours ? breakdownReport.value.grandTotal.hoursMonths : breakdownReport.value.grandTotal.pctMonths).map(v => Number(v.toFixed(isHours ? 2 : 1)));
+      const gTot = Number((isHours ? breakdownReport.value.grandTotal.totalHours : breakdownReport.value.grandTotal.totalPct).toFixed(isHours ? 2 : 1));
+      rows.push(['', 'รวมทั้งสิ้น', '', ...gVals, gTot]);
+      return rows;
+    }
+
+    function buildIqcExportRows() {
+      const isPct = iqcMode.value === 'percent';
+      const rows = [
+        ['อัตราผล IQC ผ่านเกณฑ์ที่กำหนด'],
+        [`หน่วยงาน: ${labName.value}`],
+        [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isPct ? 'อัตราผล IQC ผ่านเกณฑ์ (%)' : 'จำนวนผล IQC นอกเกณฑ์ (ครั้ง)'}`],
+        [],
+        ['ลำดับ', 'หน่วยงาน / แผนก', 'รายการทดสอบ (Test Item)', ...THAI_MONTHS, isPct ? 'รวมเฉลี่ย (%)' : 'รวม (ครั้ง)']
+      ];
+      iqcReport.value.departments.forEach((d, idx) => {
+        d.items.forEach((it, iIdx) => {
+          const vals = (isPct ? it.pctMonths : it.outMonths).map(v => v === null ? '' : Number(v.toFixed(isPct ? 1 : 0)));
+          const totRaw = isPct ? it.avgPct : it.totalOut;
+          const tot = totRaw === null ? '' : Number(totRaw.toFixed(isPct ? 1 : 0));
+          rows.push([iIdx === 0 ? idx + 1 : '', iIdx === 0 ? d.dept : '', it.name, ...vals, tot]);
+        });
+        const dVals = (isPct ? d.pctMonths : d.outMonths).map(v => v === null ? '' : Number(v.toFixed(isPct ? 1 : 0)));
+        const dTotRaw = isPct ? d.avgPct : d.totalOut;
+        const dTot = dTotRaw === null ? '' : Number(dTotRaw.toFixed(isPct ? 1 : 0));
+        rows.push(['', 'รวม ' + d.dept, '', ...dVals, dTot]);
+      });
+      const gVals = (isPct ? iqcReport.value.grandTotal.pctMonths : iqcReport.value.grandTotal.outMonths).map(v => v === null ? '' : Number(v.toFixed(isPct ? 1 : 0)));
+      const gTotRaw = isPct ? iqcReport.value.grandTotal.avgPct : iqcReport.value.grandTotal.totalOut;
+      const gTot = gTotRaw === null ? '' : Number(gTotRaw.toFixed(isPct ? 1 : 0));
+      rows.push(['', 'รวมทั้งสิ้น', '', ...gVals, gTot]);
+      return rows;
+    }
+
+    function downloadXlsx(rows, sheetName, filename) {
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 8 }, { wch: 24 }, { wch: 32 }, ...Array(12).fill({ wch: 9 }), { wch: 14 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, filename);
+      showToast(`ส่งออกไฟล์ Excel (${filename}) เรียบร้อย`);
+    }
+
+    function downloadCsv(rows, filename) {
+      const csv = rows.map(r => r.map(cell => {
+        const s = String(cell ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`ส่งออกไฟล์ CSV (${filename}) เรียบร้อย`);
+    }
+
+    function exportBreakdownExcel() {
+      downloadXlsx(buildBreakdownExportRows(), 'Breakdown_Report', `KPI_Breakdown_${startDate.value}_to_${endDate.value}.xlsx`);
+    }
+    function exportBreakdownCsv() {
+      downloadCsv(buildBreakdownExportRows(), `KPI_Breakdown_${startDate.value}_to_${endDate.value}.csv`);
+    }
+    function exportIqcExcel() {
+      downloadXlsx(buildIqcExportRows(), 'IQC_Report', `KPI_IQC_${startDate.value}_to_${endDate.value}.xlsx`);
+    }
+    function exportIqcCsv() {
+      downloadCsv(buildIqcExportRows(), `KPI_IQC_${startDate.value}_to_${endDate.value}.csv`);
+    }
+    function printPdf() {
+      window.print();
+    }
+
+    /* ======================== INIT ON MOUNT ======================== */
+    onMounted(async () => {
+      // Register Service Worker for PWA
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt.value = e;
+      });
+
+      // Check Magic Link (?api=...)
+      const params = new URLSearchParams(window.location.search);
+      const urlApi = params.get('api');
+      if (urlApi && urlApi.startsWith('https://script.google.com/')) {
+        apiUrl.value = urlApi;
+        inputApiUrl.value = urlApi;
+        localStorage.setItem('labkpi_api_url', urlApi);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      if (apiUrl.value) {
+        const savedPin = localStorage.getItem('labkpi_saved_pin');
+        if (savedPin) {
+          // Fast Stale-While-Revalidate auto login
+          activePin.value = savedPin;
+          const hadCache = loadFromLocalCacheFirst();
+          if (hadCache) {
+            isAuthenticated.value = true;
+            fetchAllData(false);
+          } else {
+            inputPin.value = savedPin;
+            authStep.value = 'login';
+            await submitLogin();
+          }
+        } else {
+          inputApiUrl.value = apiUrl.value;
+          await connectApiUrl();
+        }
+      } else {
+        authStep.value = 'connect';
+      }
+    });
+
+    return {
+      thaiMonths: THAI_MONTHS,
+      apiUrl, inputApiUrl, authStep, isAuthenticated, isDemo, userRole,
+      inputPin, rememberPin, authLoading, authError, labName, setupForm,
+      activeTab, initialLoading, syncing, lastUpdated, rawData,
+      startDate, endDate, activePreset, fiscalPresets, applyPreset,
+      bdMode, bdChartDept, expandedBdDepts, bdChartCanvas, breakdownReport, breakdownSummary,
+      allBdExpanded, toggleBdDept, toggleAllBdDepts, formatBdVal, bdCellClass,
+      iqcMode, iqcChartDept, iqcIncludeCurrentMonth, iqcSearch, expandedIqcDepts, iqcChartCanvas,
+      iqcReport, filteredIqcDepartments, iqcSummary,
+      allIqcExpanded, toggleIqcDept, toggleAllIqcDepts, formatIqcVal, iqcCellClass,
+      showSettings, adminUnlockPin, settingsLoading, settingsError, settingsForm, qrContainer, magicShareUrl,
+      toast, deferredPrompt, installPwa,
+      connectApiUrl, submitInitSetup, submitLogin, fetchAllData, enterDemoMode, changeServerUrl, logout,
+      openSettingsModal, unlockAdminSettings, saveAdminSettings, copyMagicLink,
+      miniBarHeight, formatThaiDate,
+      exportBreakdownExcel, exportBreakdownCsv, exportIqcExcel, exportIqcCsv, printPdf
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
