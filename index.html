@@ -64,26 +64,45 @@
       box-shadow: 0 8px 28px -8px rgba(15, 23, 42, 0.08);
     }
 
-    /* Sticky table helpers */
+    /* Sticky table helpers (border-collapse: separate prevents Chromium sticky bleed-through) */
     .report-table-wrap {
       max-height: 68vh;
       overflow: auto;
+      position: relative;
+      isolation: isolate;
       -webkit-overflow-scrolling: touch;
+    }
+    .report-table {
+      border-collapse: separate !important;
+      border-spacing: 0;
+    }
+    .report-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 30;
     }
     .report-table thead th {
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
+      background-color: #1E3A8A;
+      box-shadow: inset 0 -1px 0 #1E40AF;
+    }
+    .report-table thead th.th-total-col {
+      background-color: #0F2A6B;
     }
     .sticky-col-dept {
       position: sticky;
       left: 0;
-      z-index: 10;
+      z-index: 15;
     }
     .report-table thead th.sticky-col-dept {
-      z-index: 30;
+      z-index: 40;
+      background-color: #1E3A8A;
     }
-
+    .report-table tbody td {
+      border-bottom: 1px solid #E2E8F0;
+    }
     .dept-subtotal-row td {
       border-bottom: 1.5px solid #0F172A !important;
     }
@@ -297,22 +316,26 @@
   <!-- ==================== SCREEN 2: MAIN APPLICATION ==================== -->
   <div v-else class="flex-1 flex flex-col">
 
-    <!-- TOP NAVBAR -->
+    <!-- TOP NAVBAR (Compact single-row on Desktop Web App) -->
     <header class="no-print sticky top-0 z-40 glass-card border-x-0 border-t-0 rounded-none">
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="w-full px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" @click="activeTab = 'overview'">
-          <img :src="logoSrc" @error="onLogoError" alt="Logo" class="w-10 h-10 rounded-xl border border-slate-200 bg-white shrink-0" />
+          <img :src="logoSrc" @error="onLogoError" alt="Logo" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 bg-white shrink-0" />
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="font-display font-bold text-base sm:text-lg text-slate-800 truncate">LabKPI Hub</span>
+              <span class="font-display font-bold text-base sm:text-lg text-slate-800 truncate leading-tight">LabKPI Hub</span>
               <span v-if="isDemo" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 border border-violet-200">DEMO</span>
               <span v-else-if="userRole === 'admin'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">ADMIN</span>
             </div>
-            <p class="text-[11px] sm:text-xs text-slate-600 font-medium truncate leading-snug">{{ labName }}</p>
-            <p v-if="hospitalName" class="text-[11px] sm:text-xs text-sky-700 font-semibold truncate leading-snug flex items-center gap-1 mt-0.5">
-              <svg class="w-3 h-3 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/><path d="M9 17h1"/></svg>
-              <span class="truncate">{{ hospitalName }}</span>
-            </p>
+            <!-- Mobile/PWA: 2 lines | Desktop Web App (lg+): 1 compact line -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:gap-1.5 mt-0.5 min-w-0">
+              <span class="text-[11px] sm:text-xs text-slate-600 font-medium truncate leading-snug">{{ labName }}</span>
+              <span v-if="hospitalName" class="hidden lg:inline text-slate-300">•</span>
+              <span v-if="hospitalName" class="text-[11px] sm:text-xs text-sky-700 font-semibold truncate leading-snug inline-flex items-center gap-1">
+                <svg class="w-3 h-3 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/><path d="M9 17h1"/></svg>
+                <span class="truncate">{{ hospitalName }}</span>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -321,7 +344,7 @@
           <span v-if="syncing" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-sky-50 text-sky-700 border border-sky-200">
             <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span> กำลังอัปเดต...
           </span>
-          <span v-else-if="lastUpdated" class="hidden lg:inline-block text-[11px] text-slate-500 mr-1">
+          <span v-else-if="lastUpdated" class="hidden xl:inline-block text-[11px] text-slate-500 mr-1">
             อัปเดต: {{ lastUpdated }}
           </span>
 
@@ -363,8 +386,8 @@
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 flex gap-1.5 overflow-x-auto">
+      <!-- Mobile/Tablet Navigation Tabs (Hidden on Desktop Web App where Left Sidebar is shown) -->
+      <div class="lg:hidden px-3 sm:px-5 pb-2 flex gap-1.5 overflow-x-auto">
         <button @click="activeTab = 'overview'"
                 class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border inline-flex items-center gap-1.5"
                 :class="activeTab === 'overview' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
@@ -386,8 +409,68 @@
       </div>
     </header>
 
-    <!-- MAIN CONTENT CONTAINER -->
-    <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4 flex-1">
+    <!-- APP SHELL: LEFT SIDEBAR (Desktop Web App) + MAIN WORKSPACE -->
+    <div class="flex-1 flex min-w-0">
+
+      <!-- DESKTOP LEFT SIDEBAR -->
+      <aside class="no-print hidden lg:flex lg:flex-col w-60 xl:w-64 shrink-0 bg-white/75 backdrop-blur-md border-r border-slate-200/90 sticky top-[58px] h-[calc(100vh-58px)] overflow-y-auto p-3.5 justify-between">
+        <div class="space-y-4">
+          <div>
+            <div class="px-2.5 mb-2 text-[11px] font-display font-bold uppercase tracking-wider text-slate-400">
+              เมนูตัวชี้วัด (KPI)
+            </div>
+            <nav class="space-y-1.5">
+              <button @click="activeTab = 'overview'"
+                      class="w-full px-3 py-2.5 rounded-2xl text-left text-sm font-display font-medium transition flex items-center gap-2.5 border"
+                      :class="activeTab === 'overview'
+                        ? 'bg-slate-800 text-white border-slate-800 shadow-md'
+                        : 'bg-white/70 text-slate-700 border-transparent hover:bg-white hover:border-slate-200'">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                <span class="truncate flex-1">ภาพรวม KPI</span>
+              </button>
+
+              <button @click="activeTab = 'breakdown'"
+                      class="w-full px-3 py-2.5 rounded-2xl text-left text-sm font-display font-medium transition flex items-center gap-2.5 border"
+                      :class="activeTab === 'breakdown'
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-md'
+                        : 'bg-white/70 text-slate-700 border-transparent hover:bg-sky-50/70 hover:border-sky-200'">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                <span class="truncate flex-1">เครื่องมือวิเคราะห์ขัดข้อง</span>
+                <span v-if="breakdownSummary.configured"
+                      class="w-2.5 h-2.5 rounded-full shrink-0 ring-2"
+                      :class="breakdownSummary.pass ? 'bg-emerald-400 ring-emerald-200/70' : 'bg-rose-400 ring-rose-200/70'"></span>
+              </button>
+
+              <button @click="activeTab = 'iqc'"
+                      class="w-full px-3 py-2.5 rounded-2xl text-left text-sm font-display font-medium transition flex items-center gap-2.5 border"
+                      :class="activeTab === 'iqc'
+                        ? 'bg-teal-600 text-white border-teal-600 shadow-md'
+                        : 'bg-white/70 text-slate-700 border-transparent hover:bg-teal-50/70 hover:border-teal-200'">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
+                <span class="truncate flex-1">ผล IQC ผ่านเกณฑ์</span>
+                <span v-if="iqcSummary.configured"
+                      class="w-2.5 h-2.5 rounded-full shrink-0 ring-2"
+                      :class="iqcSummary.pass ? 'bg-emerald-400 ring-emerald-200/70' : 'bg-rose-400 ring-rose-200/70'"></span>
+              </button>
+            </nav>
+          </div>
+        </div>
+
+        <!-- Sidebar bottom note -->
+        <div class="mt-4 pt-3 border-t border-slate-200/70">
+          <div class="rounded-2xl bg-gradient-to-br from-indigo-50/80 to-sky-50/80 border border-indigo-100 p-3">
+            <div class="text-[11px] font-display font-semibold text-indigo-900">🧩 ศูนย์รวม KPI ห้องแล็บ</div>
+            <p class="text-[10px] text-indigo-700/80 mt-0.5 leading-relaxed">
+              รองรับการขยายเพิ่มตัวชี้วัดอื่นๆ ของกลุ่มงานในอนาคต
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT CONTENT COLUMN (Main + Footer) -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- MAIN CONTENT CONTAINER -->
+        <main class="max-w-7xl w-full mx-auto px-3 sm:px-5 py-3.5 space-y-3.5 flex-1">
 
       <!-- GLOBAL FISCAL YEAR & DATE FILTER BAR -->
       <section class="no-print glass-card rounded-2xl p-3.5 sm:p-4">
@@ -604,20 +687,26 @@
               <!-- Action & Export Buttons -->
               <div class="flex flex-wrap items-center gap-1.5">
                 <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 mr-1">
+                  <button @click="viewMode = 'chart'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'chart' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span>กราฟ</span>
+                  </button>
                   <button @click="viewMode = 'cards'"
                           class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
-                          :class="viewMode === 'cards' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                          :class="viewMode === 'cards' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                     <span>การ์ด</span>
                   </button>
                   <button @click="viewMode = 'table'"
                           class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
-                          :class="viewMode === 'table' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                          :class="viewMode === 'table' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
                     <span>ตาราง</span>
                   </button>
                 </div>
-                <button @click="toggleAllBdDepts"
+                <button v-if="viewMode !== 'chart'" @click="toggleAllBdDepts"
                         class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
                   {{ allBdExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายเครื่องทั้งหมด' }}
                 </button>
@@ -648,18 +737,18 @@
             </div>
           </div>
 
-          <!-- Chart Card -->
-          <div class="no-print glass-card rounded-2xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="font-display font-semibold text-sm text-slate-700">
+          <!-- Chart View (Toggle: กราฟ) -->
+          <div v-if="viewMode === 'chart'" class="no-print glass-card rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <h3 class="font-display font-semibold text-sm sm:text-base text-slate-700">
                 📈 แนวโน้มรายเดือน ({{ bdMode === 'hours' ? 'ชั่วโมงขัดข้องรวม' : 'อัตราเครื่องมือขัดข้อง %' }})
               </h3>
-              <select v-model="bdChartDept" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1 outline-none">
+              <select v-model="bdChartDept" class="text-xs bg-white border border-slate-300 rounded-xl px-3 py-1.5 outline-none focus:ring-2 focus:ring-sky-400">
                 <option value="ALL">ทุกแผนกรวมกัน</option>
                 <option v-for="d in breakdownReport.departments" :key="d.dept" :value="d.dept">{{ d.dept }}</option>
               </select>
             </div>
-            <div class="h-52 sm:h-60">
+            <div class="h-72 sm:h-96">
               <canvas ref="bdChartCanvas"></canvas>
             </div>
           </div>
@@ -758,11 +847,11 @@
             <div class="report-table-wrap">
               <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
                 <thead>
-                  <tr class="bg-[#1E3A8A] text-white font-display">
+                  <tr class="text-white font-display">
                     <th class="sticky-col-dept bg-[#1E3A8A] px-2.5 sm:px-3 py-3 text-left min-w-[125px] max-w-[140px] sm:min-w-[175px] sm:max-w-none border-r border-blue-800">หน่วยงาน / แผนก</th>
-                    <th class="px-3 py-3 text-left min-w-[150px] sm:min-w-[210px] border-r border-blue-800">เครื่องตรวจวิเคราะห์</th>
-                    <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[50px] border-r border-blue-800/70">{{ m }}</th>
-                    <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
+                    <th class="bg-[#1E3A8A] px-3 py-3 text-left min-w-[150px] sm:min-w-[210px] border-r border-blue-800">เครื่องตรวจวิเคราะห์</th>
+                    <th v-for="m in thaiMonths" :key="m" class="bg-[#1E3A8A] px-2 py-3 text-right min-w-[50px] border-r border-blue-800/70">{{ m }}</th>
+                    <th class="th-total-col bg-[#0F2A6B] px-3 py-3 text-right min-w-[92px]">
                       {{ bdMode === 'hours' ? 'รวม (ชม.)' : 'รวมเฉลี่ย (%)' }}
                     </th>
                   </tr>
@@ -876,20 +965,26 @@
               <!-- Export & View Buttons -->
               <div class="flex flex-wrap items-center gap-1.5">
                 <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 mr-1">
+                  <button @click="viewMode = 'chart'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'chart' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span>กราฟ</span>
+                  </button>
                   <button @click="viewMode = 'cards'"
                           class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
-                          :class="viewMode === 'cards' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                          :class="viewMode === 'cards' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                     <span>การ์ด</span>
                   </button>
                   <button @click="viewMode = 'table'"
                           class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
-                          :class="viewMode === 'table' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                          :class="viewMode === 'table' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
                     <span>ตาราง</span>
                   </button>
                 </div>
-                <button @click="toggleAllIqcDepts"
+                <button v-if="viewMode !== 'chart'" @click="toggleAllIqcDepts"
                         class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
                   {{ allIqcExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายการทดสอบทั้งหมด' }}
                 </button>
@@ -925,24 +1020,24 @@
                   <input type="checkbox" v-model="iqcIncludeCurrentMonth" class="rounded text-teal-600" />
                   <span>รวมเดือนปัจจุบัน (เรียลไทม์)</span>
                 </label>
-                <input v-model.trim="iqcSearch" type="search" placeholder="🔍 ค้นหา Test Item..."
+                <input v-if="viewMode !== 'chart'" v-model.trim="iqcSearch" type="search" placeholder="🔍 ค้นหา Test Item..."
                        class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs w-44 outline-none focus:ring-2 focus:ring-teal-400" />
               </div>
             </div>
           </div>
 
-          <!-- Chart Card -->
-          <div class="no-print glass-card rounded-2xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="font-display font-semibold text-sm text-slate-700">
+          <!-- Chart View (Toggle: กราฟ) -->
+          <div v-if="viewMode === 'chart'" class="no-print glass-card rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <h3 class="font-display font-semibold text-sm sm:text-base text-slate-700">
                 📈 แนวโน้มรายเดือน ({{ iqcMode === 'percent' ? 'อัตราผล IQC ผ่านเกณฑ์ %' : 'จำนวนครั้งที่อยู่นอกเกณฑ์' }})
               </h3>
-              <select v-model="iqcChartDept" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1 outline-none">
+              <select v-model="iqcChartDept" class="text-xs bg-white border border-slate-300 rounded-xl px-3 py-1.5 outline-none focus:ring-2 focus:ring-teal-400">
                 <option value="ALL">ทุกแผนกรวมกัน</option>
                 <option v-for="d in iqcReport.departments" :key="d.dept" :value="d.dept">{{ d.dept }}</option>
               </select>
             </div>
-            <div class="h-52 sm:h-60">
+            <div class="h-72 sm:h-96">
               <canvas ref="iqcChartCanvas"></canvas>
             </div>
           </div>
@@ -1039,11 +1134,11 @@
             <div class="report-table-wrap">
               <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
                 <thead>
-                  <tr class="bg-[#1E3A8A] text-white font-display">
+                  <tr class="text-white font-display">
                     <th class="sticky-col-dept bg-[#1E3A8A] px-2.5 sm:px-3 py-3 text-left min-w-[125px] max-w-[140px] sm:min-w-[175px] sm:max-w-none border-r border-blue-800">หน่วยงาน / แผนก</th>
-                    <th class="px-3 py-3 text-left min-w-[145px] sm:min-w-[190px] border-r border-blue-800">รายการทดสอบ (Test Item)</th>
-                    <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[54px] border-r border-blue-800/70">{{ m }}</th>
-                    <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
+                    <th class="bg-[#1E3A8A] px-3 py-3 text-left min-w-[145px] sm:min-w-[190px] border-r border-blue-800">รายการทดสอบ (Test Item)</th>
+                    <th v-for="m in thaiMonths" :key="m" class="bg-[#1E3A8A] px-2 py-3 text-right min-w-[54px] border-r border-blue-800/70">{{ m }}</th>
+                    <th class="th-total-col bg-[#0F2A6B] px-3 py-3 text-right min-w-[92px]">
                       {{ iqcMode === 'percent' ? 'รวมเฉลี่ย (%)' : 'รวม (ครั้ง)' }}
                     </th>
                   </tr>
@@ -1116,12 +1211,33 @@
           </div>
         </template>
       </section>
-    </main>
+        </main>
 
-    <!-- FOOTER -->
-    <footer class="no-print text-center py-4 text-[11px] text-slate-400">
-      LabKPI Hub PWA • {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span>
-    </footer>
+        <!-- FOOTER + SERVICE DURATION STATUS (Since 5 Dec 2026) -->
+        <footer class="no-print border-t border-slate-200/70 bg-white/55 backdrop-blur-sm px-4 sm:px-6 py-3">
+          <div class="max-w-7xl mx-auto flex gap-2 text-[11px]"
+               :class="isPwaStandalone ? 'flex-col items-center text-center' : 'flex-col md:flex-row items-center md:justify-between text-center md:text-left'">
+            <div class="text-slate-500">
+              LabKPI Hub PWA • {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span>
+            </div>
+
+            <!-- Service Uptime Badge: Bottom-Right on Web App / Below Footer on PWA -->
+            <div title="เริ่มให้บริการตั้งแต่ 5 ธันวาคม 2569 (5-DEC-2026)"
+                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-800 font-medium shadow-sm">
+              <span class="relative flex h-2 w-2 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span>ให้บริการมาแล้ว <strong class="font-display font-semibold text-emerald-900">{{ serviceDurationText }}</strong></span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== ADMIN SETTINGS MODAL ==================== -->
@@ -1399,6 +1515,30 @@ createApp({
     // Main App State
     const activeTab = ref('overview');
     const viewMode = ref(window.innerWidth < 768 ? 'cards' : 'table');
+    const isPwaStandalone = ref(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+    const nowTick = ref(Date.now());
+    const serviceDurationText = computed(() => {
+      const start = new Date(2026, 11, 5); // 5-DEC-2026
+      const nowObj = new Date(nowTick.value);
+      const current = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate());
+      if (current < start) return '0 ปี 0 เดือน 0 วัน';
+      let y = current.getFullYear() - start.getFullYear();
+      let m = current.getMonth() - start.getMonth();
+      let d = current.getDate() - start.getDate();
+      if (d < 0) {
+        const prevMonthDays = new Date(current.getFullYear(), current.getMonth(), 0).getDate();
+        d += prevMonthDays;
+        m -= 1;
+      }
+      if (m < 0) {
+        m += 12;
+        y -= 1;
+      }
+      return `${y} ปี ${m} เดือน ${d} วัน`;
+    });
     const initialLoading = ref(false);
     const syncing = ref(false);
     const lastUpdated = ref('');
@@ -2043,7 +2183,7 @@ createApp({
 
     /* ======================== CHARTS (Chart.js) ======================== */
     function renderBdChart() {
-      if (activeTab.value !== 'breakdown' || !bdChartCanvas.value || !rawData.breakdown) return;
+      if (activeTab.value !== 'breakdown' || viewMode.value !== 'chart' || !bdChartCanvas.value || !rawData.breakdown) return;
       if (bdChartInstance) { bdChartInstance.destroy(); bdChartInstance = null; }
 
       const isHours = bdMode.value === 'hours';
@@ -2092,7 +2232,7 @@ createApp({
     }
 
     function renderIqcChart() {
-      if (activeTab.value !== 'iqc' || !iqcChartCanvas.value || !rawData.iqc) return;
+      if (activeTab.value !== 'iqc' || viewMode.value !== 'chart' || !iqcChartCanvas.value || !rawData.iqc) return;
       if (iqcChartInstance) { iqcChartInstance.destroy(); iqcChartInstance = null; }
 
       const isPct = iqcMode.value === 'percent';
@@ -2145,11 +2285,21 @@ createApp({
       });
     }
 
-    watch([activeTab, bdMode, bdChartDept, startDate, endDate, () => rawData.breakdown], () => {
-      nextTick(renderBdChart);
+    watch([activeTab, viewMode, bdMode, bdChartDept, startDate, endDate, () => rawData.breakdown], () => {
+      if (viewMode.value === 'chart') {
+        nextTick(renderBdChart);
+      } else if (bdChartInstance) {
+        bdChartInstance.destroy();
+        bdChartInstance = null;
+      }
     });
-    watch([activeTab, iqcMode, iqcChartDept, iqcIncludeCurrentMonth, startDate, endDate, () => rawData.iqc], () => {
-      nextTick(renderIqcChart);
+    watch([activeTab, viewMode, iqcMode, iqcChartDept, iqcIncludeCurrentMonth, startDate, endDate, () => rawData.iqc], () => {
+      if (viewMode.value === 'chart') {
+        nextTick(renderIqcChart);
+      } else if (iqcChartInstance) {
+        iqcChartInstance.destroy();
+        iqcChartInstance = null;
+      }
     });
 
     /* ======================== EXPORT: EXCEL, CSV, PDF ======================== */
@@ -2248,6 +2398,18 @@ createApp({
 
     /* ======================== INIT ON MOUNT ======================== */
     onMounted(async () => {
+      // Update service duration ticker every hour and when tab becomes visible
+      setInterval(() => { nowTick.value = Date.now(); }, 3600000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) nowTick.value = Date.now();
+      });
+      if (window.matchMedia) {
+        const mq = window.matchMedia('(display-mode: standalone)');
+        if (mq.addEventListener) {
+          mq.addEventListener('change', (ev) => { isPwaStandalone.value = ev.matches || window.navigator.standalone === true; });
+        }
+      }
+
       // Register Service Worker for PWA
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -2294,7 +2456,7 @@ createApp({
       thaiMonths: THAI_MONTHS,
       apiUrl, inputApiUrl, authStep, isAuthenticated, isDemo, userRole,
       inputPin, rememberPin, authLoading, authError, labName, hospitalName, logoSrc, onLogoError, setupForm,
-      activeTab, viewMode, initialLoading, syncing, lastUpdated, rawData,
+      activeTab, viewMode, isPwaStandalone, serviceDurationText, initialLoading, syncing, lastUpdated, rawData,
       startDate, endDate, activePreset, fiscalPresets, applyPreset,
       bdMode, bdChartDept, expandedBdDepts, bdChartCanvas, breakdownReport, breakdownSummary,
       allBdExpanded, toggleBdDept, toggleAllBdDepts, formatBdVal, bdCellClass,
