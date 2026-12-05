@@ -9,8 +9,8 @@
 
   <!-- PWA & iOS Safari Support -->
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LabKPI Hub" />
@@ -151,10 +151,11 @@
     <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8">
       <!-- Brand Header -->
       <div class="flex flex-col items-center text-center mb-6">
-        <img src="./icons/icon-192.png" alt="LabKPI Hub Logo"
+        <img :src="logoSrc" @error="onLogoError" alt="LabKPI Hub Logo"
              class="w-20 h-20 rounded-2xl shadow-md border border-slate-200 mb-3 bg-white" />
         <h1 class="font-display text-2xl font-bold text-slate-800 tracking-tight">LabKPI Hub</h1>
-        <p class="text-sm text-slate-500 mt-1">{{ labName || 'ศูนย์รวมรายงานตัวชี้วัดคุณภาพห้องปฏิบัติการทางการแพทย์' }}</p>
+        <p class="text-sm text-slate-600 mt-1 font-medium">{{ labName || 'ศูนย์รวมรายงานตัวชี้วัดคุณภาพห้องปฏิบัติการทางการแพทย์' }}</p>
+        <p v-if="hospitalName" class="text-xs text-slate-500 mt-0.5">{{ hospitalName }}</p>
       </div>
 
       <!-- STEP A: Connect GAS URL -->
@@ -201,10 +202,19 @@
           กรอกชื่อหน่วยงาน รหัส PIN และลิงก์/ID ของ Google Sheets ทั้ง 2 ไฟล์ ข้อมูลทั้งหมดจะถูกเก็บไว้อย่างปลอดภัยใน Google Script Properties
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
-          <input v-model.trim="setupForm.labName" type="text"
-                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
+            <input v-model.trim="setupForm.labName" type="text"
+                   placeholder="เช่น กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์"
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อโรงพยาบาล / สถานพยาบาล</label>
+            <input v-model.trim="setupForm.hospitalName" type="text"
+                   placeholder="เช่น โรงพยาบาล..."
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-400 outline-none" />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -287,14 +297,18 @@
     <header class="no-print sticky top-0 z-40 glass-card border-x-0 border-t-0 rounded-none">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" @click="activeTab = 'overview'">
-          <img src="./icons/icon-192.png" alt="Logo" class="w-10 h-10 rounded-xl border border-slate-200 bg-white shrink-0" />
+          <img :src="logoSrc" @error="onLogoError" alt="Logo" class="w-10 h-10 rounded-xl border border-slate-200 bg-white shrink-0" />
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-display font-bold text-base sm:text-lg text-slate-800 truncate">LabKPI Hub</span>
               <span v-if="isDemo" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 border border-violet-200">DEMO</span>
               <span v-else-if="userRole === 'admin'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">ADMIN</span>
             </div>
-            <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ labName }}</p>
+            <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+              <span>{{ labName }}</span>
+              <span v-if="hospitalName" class="text-slate-400 mx-1">•</span>
+              <span v-if="hospitalName" class="text-slate-600 font-medium">{{ hospitalName }}</span>
+            </p>
           </div>
         </div>
 
@@ -309,28 +323,38 @@
 
           <!-- Install PWA Button (Android/Chrome) -->
           <button v-if="deferredPrompt" @click="installPwa"
-                  class="px-2.5 py-1.5 rounded-xl text-xs font-display font-semibold bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-sm hover:opacity-95 transition">
-            📲 ติดตั้งแอพ
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-display font-semibold bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-sm hover:opacity-95 transition inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>ติดตั้งแอพ</span>
           </button>
 
-          <!-- Refresh Fresh Data -->
+          <!-- Refresh Fresh Data (Crisp Vector SVG) -->
           <button @click="fetchAllData(true)" :disabled="syncing" title="ดึงข้อมูลล่าสุดจาก Google Sheets"
-                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
-            <span :class="{ 'animate-spin inline-block': syncing }">🔄</span>
+                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-sky-50 hover:border-sky-300 border border-slate-200 text-slate-700 hover:text-sky-700 text-xs font-medium inline-flex items-center gap-1.5 transition disabled:opacity-60">
+            <svg class="w-4 h-4 shrink-0" :class="{ 'animate-spin text-sky-600': syncing }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+              <path d="M21 3v5h-5"/>
+            </svg>
             <span class="hidden sm:inline">รีเฟรช</span>
           </button>
 
           <!-- Settings (Admin or Unlock) -->
           <button v-if="!isDemo" @click="openSettingsModal" title="ตั้งค่า Sheet ID และแชร์ลิงก์"
-                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition">
-            <span>⚙️</span>
+                  class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 hover:border-indigo-300 border border-slate-200 text-slate-700 hover:text-indigo-700 text-xs font-medium inline-flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
             <span class="hidden sm:inline">ตั้งค่า</span>
           </button>
 
           <!-- Logout -->
           <button @click="logout" title="ออกจากระบบ"
-                  class="p-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-xs transition">
-            🔒
+                  class="p-2 rounded-xl bg-white hover:bg-rose-50 hover:border-rose-300 border border-slate-200 text-slate-600 hover:text-rose-600 inline-flex items-center justify-center transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
           </button>
         </div>
       </div>
@@ -338,19 +362,22 @@
       <!-- Navigation Tabs -->
       <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2 flex gap-1.5 overflow-x-auto">
         <button @click="activeTab = 'overview'"
-                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border inline-flex items-center gap-1.5"
                 :class="activeTab === 'overview' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
-          📊 ภาพรวม KPI
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>ภาพรวม KPI</span>
         </button>
         <button @click="activeTab = 'breakdown'"
-                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border inline-flex items-center gap-1.5"
                 :class="activeTab === 'breakdown' ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
-          🔧 เครื่องมือวิเคราะห์ขัดข้อง
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>เครื่องมือวิเคราะห์ขัดข้อง</span>
         </button>
         <button @click="activeTab = 'iqc'"
-                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border inline-flex items-center gap-1.5"
                 :class="activeTab === 'iqc' ? 'bg-teal-600 text-white border-teal-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
-          🧪 ผล IQC ผ่านเกณฑ์
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
+          <span>ผล IQC ผ่านเกณฑ์</span>
         </button>
       </div>
     </header>
@@ -543,7 +570,7 @@
           <div class="print-only hidden mb-3 border-b-2 border-slate-800 pb-2">
             <div class="text-lg font-display font-bold text-slate-900">รายงานตัวชี้วัด: อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง</div>
             <div class="text-xs text-slate-700 mt-0.5">
-              {{ labName }} | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
+              {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span> | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
               ตัวชี้วัด: {{ bdMode === 'hours' ? 'จำนวนชั่วโมงขัดข้องรวมสะสม (ชั่วโมง)' : 'อัตราเครื่องมือขัดข้อง (%)' }}
             </div>
           </div>
@@ -712,7 +739,7 @@
           <div class="print-only hidden mb-3 border-b-2 border-slate-800 pb-2">
             <div class="text-lg font-display font-bold text-slate-900">รายงานตัวชี้วัด: อัตราผล IQC ผ่านเกณฑ์ที่กำหนด</div>
             <div class="text-xs text-slate-700 mt-0.5">
-              {{ labName }} | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
+              {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span> | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
               ตัวชี้วัด: {{ iqcMode === 'percent' ? 'อัตราผล IQC ผ่านเกณฑ์ (%)' : 'จำนวนผล IQC นอกเกณฑ์ (ครั้ง)' }}
             </div>
           </div>
@@ -913,10 +940,19 @@
       <!-- Admin Form -->
       <div v-else class="space-y-4">
         <div class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
-            <input v-model.trim="settingsForm.labName" type="text"
-                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-400" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกลุ่มงาน / ห้องปฏิบัติการ</label>
+              <input v-model.trim="settingsForm.labName" type="text"
+                     placeholder="เช่น กลุ่มงานพยาธิวิทยาคลินิกฯ"
+                     class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อโรงพยาบาล / สถานพยาบาล</label>
+              <input v-model.trim="settingsForm.hospitalName" type="text"
+                     placeholder="เช่น โรงพยาบาล..."
+                     class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-400" />
+            </div>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
@@ -1133,9 +1169,17 @@ createApp({
     const authLoading = ref(false);
     const authError = ref('');
     const labName = ref(localStorage.getItem('labkpi_lab_name') || 'กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์');
+    const hospitalName = ref(localStorage.getItem('labkpi_hospital_name') || '');
+    const logoSrc = ref('./icon-192.png');
+    function onLogoError(e) {
+      if (logoSrc.value === './icon-192.png') {
+        logoSrc.value = './icons/icon-192.png';
+      }
+    }
 
     const setupForm = reactive({
       labName: 'กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์',
+      hospitalName: '',
       viewerPin: '',
       adminPin: '',
       breakdownSheetId: '',
@@ -1200,6 +1244,7 @@ createApp({
     const qrContainer = ref(null);
     const settingsForm = reactive({
       labName: '',
+      hospitalName: '',
       breakdownSheetId: '',
       breakdownTarget: 1.0,
       iqcSheetId: '',
@@ -1256,6 +1301,10 @@ createApp({
           labName.value = res.labName;
           localStorage.setItem('labkpi_lab_name', res.labName);
         }
+        if (res.hospitalName !== undefined) {
+          hospitalName.value = res.hospitalName || '';
+          localStorage.setItem('labkpi_hospital_name', hospitalName.value);
+        }
         authStep.value = res.initialized ? 'login' : 'init';
       } catch (e) {
         authError.value = 'ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบว่า Deploy Web App เป็น "Anyone" แล้ว (' + e.message + ')';
@@ -1273,8 +1322,10 @@ createApp({
         activePin.value = setupForm.adminPin;
         userRole.value = 'admin';
         labName.value = setupForm.labName;
+        hospitalName.value = setupForm.hospitalName || '';
         localStorage.setItem('labkpi_saved_pin', setupForm.adminPin);
         localStorage.setItem('labkpi_lab_name', setupForm.labName);
+        localStorage.setItem('labkpi_hospital_name', hospitalName.value);
         isAuthenticated.value = true;
         showToast('ตั้งค่าระบบสำเร็จ! กำลังโหลดข้อมูล KPI');
         await fetchAllData(true);
@@ -1296,6 +1347,10 @@ createApp({
         if (res.labName) {
           labName.value = res.labName;
           localStorage.setItem('labkpi_lab_name', res.labName);
+        }
+        if (res.hospitalName !== undefined) {
+          hospitalName.value = res.hospitalName || '';
+          localStorage.setItem('labkpi_hospital_name', hospitalName.value);
         }
         if (rememberPin.value) {
           localStorage.setItem('labkpi_saved_pin', inputPin.value);
@@ -1350,7 +1405,8 @@ createApp({
         if (res.role) userRole.value = res.role;
         rawData.breakdown = res.data.breakdown;
         rawData.iqc = res.data.iqc;
-        if (res.labName) labName.value = res.labName;
+        if (res.labName) { labName.value = res.labName; localStorage.setItem('labkpi_lab_name', res.labName); }
+        if (res.hospitalName !== undefined) { hospitalName.value = res.hospitalName || ''; localStorage.setItem('labkpi_hospital_name', hospitalName.value); }
         lastUpdated.value = res.fetchedAt || '';
         localStorage.setItem('labkpi_data_cache', JSON.stringify({ data: res.data, fetchedAt: res.fetchedAt }));
         if (forceRefresh) showToast('อัปเดตข้อมูลล่าสุดจาก Google Sheets แล้ว');
@@ -1462,8 +1518,12 @@ createApp({
             localStorage.setItem('labkpi_saved_pin', settingsForm.newAdminPin);
           }
         }
+        labName.value = settingsForm.labName;
+        hospitalName.value = settingsForm.hospitalName || '';
+        localStorage.setItem('labkpi_lab_name', labName.value);
+        localStorage.setItem('labkpi_hospital_name', hospitalName.value);
         showSettings.value = false;
-        showToast('บันทึก Sheet ID และการตั้งค่าเรียบร้อยแล้ว');
+        showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว');
         await fetchAllData(true);
       } catch (e) {
         settingsError.value = e.message;
@@ -1875,7 +1935,7 @@ createApp({
       const isHours = bdMode.value === 'hours';
       const rows = [
         ['อัตราการเกิดเครื่องมือวิเคราะห์ขัดข้อง'],
-        [`หน่วยงาน: ${labName.value}`],
+        [`หน่วยงาน: ${labName.value}${hospitalName.value ? ' — ' + hospitalName.value : ''}`],
         [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isHours ? 'จำนวนชั่วโมงขัดข้องรวมสะสม (ชั่วโมง)' : 'อัตราเครื่องมือขัดข้อง (%)'}`],
         [],
         ['ลำดับ', 'หน่วยงาน / แผนก', 'เครื่องตรวจวิเคราะห์', ...THAI_MONTHS, isHours ? 'รวม (ชั่วโมง)' : 'รวมเฉลี่ย (%)']
@@ -1900,7 +1960,7 @@ createApp({
       const isPct = iqcMode.value === 'percent';
       const rows = [
         ['อัตราผล IQC ผ่านเกณฑ์ที่กำหนด'],
-        [`หน่วยงาน: ${labName.value}`],
+        [`หน่วยงาน: ${labName.value}${hospitalName.value ? ' — ' + hospitalName.value : ''}`],
         [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isPct ? 'อัตราผล IQC ผ่านเกณฑ์ (%)' : 'จำนวนผล IQC นอกเกณฑ์ (ครั้ง)'}`],
         [],
         ['ลำดับ', 'หน่วยงาน / แผนก', 'รายการทดสอบ (Test Item)', ...THAI_MONTHS, isPct ? 'รวมเฉลี่ย (%)' : 'รวม (ครั้ง)']
@@ -2011,7 +2071,7 @@ createApp({
     return {
       thaiMonths: THAI_MONTHS,
       apiUrl, inputApiUrl, authStep, isAuthenticated, isDemo, userRole,
-      inputPin, rememberPin, authLoading, authError, labName, setupForm,
+      inputPin, rememberPin, authLoading, authError, labName, hospitalName, logoSrc, onLogoError, setupForm,
       activeTab, initialLoading, syncing, lastUpdated, rawData,
       startDate, endDate, activePreset, fiscalPresets, applyPreset,
       bdMode, bdChartDept, expandedBdDepts, bdChartCanvas, breakdownReport, breakdownSummary,
