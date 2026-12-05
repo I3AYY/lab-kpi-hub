@@ -111,6 +111,7 @@
       }
       .no-print { display: none !important; }
       .print-only { display: block !important; }
+      .print-show-table { display: block !important; }
       .glass-card {
         box-shadow: none !important;
         border: 1px solid #CBD5E1 !important;
@@ -155,7 +156,10 @@
              class="w-20 h-20 rounded-2xl shadow-md border border-slate-200 mb-3 bg-white" />
         <h1 class="font-display text-2xl font-bold text-slate-800 tracking-tight">LabKPI Hub</h1>
         <p class="text-sm text-slate-600 mt-1 font-medium">{{ labName || 'ศูนย์รวมรายงานตัวชี้วัดคุณภาพห้องปฏิบัติการทางการแพทย์' }}</p>
-        <p v-if="hospitalName" class="text-xs text-slate-500 mt-0.5">{{ hospitalName }}</p>
+        <p v-if="hospitalName" class="inline-flex items-center gap-1.5 mt-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+          <svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/><path d="M9 17h1"/></svg>
+          <span>{{ hospitalName }}</span>
+        </p>
       </div>
 
       <!-- STEP A: Connect GAS URL -->
@@ -304,10 +308,10 @@
               <span v-if="isDemo" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 border border-violet-200">DEMO</span>
               <span v-else-if="userRole === 'admin'" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">ADMIN</span>
             </div>
-            <p class="text-[11px] sm:text-xs text-slate-500 truncate">
-              <span>{{ labName }}</span>
-              <span v-if="hospitalName" class="text-slate-400 mx-1">•</span>
-              <span v-if="hospitalName" class="text-slate-600 font-medium">{{ hospitalName }}</span>
+            <p class="text-[11px] sm:text-xs text-slate-600 font-medium truncate leading-snug">{{ labName }}</p>
+            <p v-if="hospitalName" class="text-[11px] sm:text-xs text-sky-700 font-semibold truncate leading-snug flex items-center gap-1 mt-0.5">
+              <svg class="w-3 h-3 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/><path d="M9 17h1"/></svg>
+              <span class="truncate">{{ hospitalName }}</span>
             </p>
           </div>
         </div>
@@ -599,6 +603,20 @@
 
               <!-- Action & Export Buttons -->
               <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 mr-1">
+                  <button @click="viewMode = 'cards'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'cards' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    <span>การ์ด</span>
+                  </button>
+                  <button @click="viewMode = 'table'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'table' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    <span>ตาราง</span>
+                  </button>
+                </div>
                 <button @click="toggleAllBdDepts"
                         class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
                   {{ allBdExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายเครื่องทั้งหมด' }}
@@ -646,14 +664,103 @@
             </div>
           </div>
 
-          <!-- Report Table -->
-          <div class="glass-card rounded-2xl overflow-hidden">
+          <!-- Mobile-Friendly Vertical Card View (Breakdown) -->
+          <div v-if="viewMode === 'cards'" class="no-print space-y-3">
+            <!-- Grand Total Hero Card -->
+            <div class="glass-card rounded-2xl p-4 border-2 border-emerald-300 bg-gradient-to-br from-emerald-50/95 to-teal-50/70">
+              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-emerald-200">
+                <div>
+                  <div class="font-display font-bold text-sm text-emerald-900">รวมทั้งสิ้น (ทุกหน่วยงาน)</div>
+                  <div class="text-[11px] text-emerald-700">{{ bdMode === 'hours' ? 'จำนวนชั่วโมงขัดข้องสะสม' : 'อัตราเครื่องมือขัดข้องเฉลี่ย' }}</div>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-white/90 border border-emerald-300 text-right shadow-sm">
+                  <div class="font-display font-bold text-lg text-emerald-800 tabular-nums leading-tight">
+                    {{ formatBdVal(bdMode === 'hours' ? breakdownReport.grandTotal.totalHours : breakdownReport.grandTotal.totalPct, true) }}
+                    <span v-if="bdMode === 'hours'" class="text-[11px] font-normal text-emerald-600">ชม.</span>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <div v-for="(val, mIdx) in (bdMode === 'hours' ? breakdownReport.grandTotal.hoursMonths : breakdownReport.grandTotal.pctMonths)" :key="mIdx"
+                     class="rounded-xl px-2 py-1.5 text-center border"
+                     :class="val > 0 ? 'bg-amber-100/95 border-amber-300 text-[#0369A1]' : 'bg-white/75 border-emerald-100 text-slate-400'">
+                  <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                  <div class="text-xs tabular-nums" :class="val > 0 ? 'font-bold' : 'font-normal'">{{ formatBdVal(val, true) }}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Department Cards -->
+            <div v-for="(d, dIdx) in breakdownReport.departments" :key="'card-bd-' + d.dept"
+                 class="glass-card rounded-2xl overflow-hidden border border-slate-200/90">
+              <!-- Card Header -->
+              <div @click="toggleBdDept(d.dept)"
+                   class="px-4 py-3 bg-[#E0F2FE]/85 hover:bg-sky-100 cursor-pointer flex items-center justify-between gap-2 transition">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white text-sky-700 border border-sky-300 font-bold text-xs shrink-0">
+                    {{ expandedBdDepts[d.dept] ? '−' : '+' }}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="font-display font-bold text-sm text-[#0369A1] truncate">{{ dIdx + 1 }}. {{ d.dept }}</div>
+                    <div class="text-[11px] text-sky-700/80">
+                      {{ d.analyzers[0].name === '-' ? 'ไม่มีเครื่องในระบบ' : d.analyzers.length + ' เครื่อง • แตะเพื่อดูรายเครื่อง' }}
+                    </div>
+                  </div>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl border text-right shrink-0"
+                     :class="(bdMode === 'hours' ? d.totalHours : d.totalPct) > 0 ? 'bg-amber-100 border-amber-300 text-[#0369A1]' : 'bg-white/80 border-sky-200 text-slate-500'">
+                  <div class="font-display font-bold text-sm tabular-nums">
+                    {{ formatBdVal(bdMode === 'hours' ? d.totalHours : d.totalPct, true) }}
+                    <span v-if="bdMode === 'hours'" class="text-[10px] font-normal">ชม.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dept 4x3 Monthly Grid -->
+              <div class="p-3 bg-white/90">
+                <div class="grid grid-cols-4 gap-1.5">
+                  <div v-for="(val, mIdx) in (bdMode === 'hours' ? d.hoursMonths : d.pctMonths)" :key="mIdx"
+                       class="rounded-xl px-1.5 py-1.5 text-center border"
+                       :class="val > 0 ? 'bg-amber-100/90 border-amber-300 text-[#0369A1]' : 'bg-slate-50 border-slate-100 text-slate-400'">
+                    <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                    <div class="text-xs tabular-nums" :class="val > 0 ? 'font-bold' : 'font-normal'">{{ formatBdVal(val, true) }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Expanded Sub-Items (Analyzers) -->
+              <div v-if="expandedBdDepts[d.dept]" class="border-t border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <div v-for="an in d.analyzers" :key="'card-an-' + an.name"
+                     class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="text-xs font-semibold text-slate-700 leading-snug">{{ an.name }}</div>
+                    <span class="px-2 py-0.5 rounded-lg text-xs tabular-nums shrink-0 border"
+                          :class="(bdMode === 'hours' ? an.totalHours : an.totalPct) > 0 ? 'bg-amber-100 border-amber-300 text-[#0369A1] font-bold' : 'bg-slate-50 border-slate-200 text-slate-400'">
+                      {{ formatBdVal(bdMode === 'hours' ? an.totalHours : an.totalPct, true) }}<span v-if="bdMode === 'hours'" class="text-[10px] ml-0.5">ชม.</span>
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1">
+                    <div v-for="(val, mIdx) in (bdMode === 'hours' ? an.hoursMonths : an.pctMonths)" :key="mIdx"
+                         class="rounded-lg px-1 py-1 text-center border text-[11px]"
+                         :class="val > 0 ? 'bg-amber-50 border-amber-200 text-[#0369A1] font-bold' : 'bg-slate-50/70 border-slate-100 text-slate-400'">
+                      <span class="block text-[9px] font-normal opacity-75">{{ thaiMonths[mIdx] }}</span>
+                      <span class="tabular-nums">{{ formatBdVal(val, false) }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Report Table (Always rendered on print) -->
+          <div class="glass-card rounded-2xl overflow-hidden print-show-table"
+               :class="viewMode === 'table' ? 'block' : 'hidden'">
             <div class="report-table-wrap">
               <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
                 <thead>
                   <tr class="bg-[#1E3A8A] text-white font-display">
-                    <th class="sticky-col-dept bg-[#1E3A8A] px-3 py-3 text-left min-w-[175px] border-r border-blue-800">หน่วยงาน / แผนก</th>
-                    <th class="px-3 py-3 text-left min-w-[210px] border-r border-blue-800">เครื่องตรวจวิเคราะห์</th>
+                    <th class="sticky-col-dept bg-[#1E3A8A] px-2.5 sm:px-3 py-3 text-left min-w-[125px] max-w-[140px] sm:min-w-[175px] sm:max-w-none border-r border-blue-800">หน่วยงาน / แผนก</th>
+                    <th class="px-3 py-3 text-left min-w-[150px] sm:min-w-[210px] border-r border-blue-800">เครื่องตรวจวิเคราะห์</th>
                     <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[50px] border-r border-blue-800/70">{{ m }}</th>
                     <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
                       {{ bdMode === 'hours' ? 'รวม (ชม.)' : 'รวมเฉลี่ย (%)' }}
@@ -768,6 +875,20 @@
 
               <!-- Export & View Buttons -->
               <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 mr-1">
+                  <button @click="viewMode = 'cards'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'cards' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    <span>การ์ด</span>
+                  </button>
+                  <button @click="viewMode = 'table'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'table' ? 'bg-white text-teal-700 shadow-sm font-semibold' : 'text-slate-600'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    <span>ตาราง</span>
+                  </button>
+                </div>
                 <button @click="toggleAllIqcDepts"
                         class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
                   {{ allIqcExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายการทดสอบทั้งหมด' }}
@@ -826,14 +947,101 @@
             </div>
           </div>
 
-          <!-- Report Table -->
-          <div class="glass-card rounded-2xl overflow-hidden">
+          <!-- Mobile-Friendly Vertical Card View (IQC) -->
+          <div v-if="viewMode === 'cards'" class="no-print space-y-3">
+            <!-- Grand Total Hero Card -->
+            <div class="glass-card rounded-2xl p-4 border-2 border-emerald-300 bg-gradient-to-br from-emerald-50/95 to-teal-50/70">
+              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-emerald-200">
+                <div>
+                  <div class="font-display font-bold text-sm text-emerald-900">รวมทั้งสิ้น (ทุกหน่วยงาน)</div>
+                  <div class="text-[11px] text-emerald-700">{{ iqcMode === 'percent' ? 'อัตราผล IQC ผ่านเกณฑ์เฉลี่ย' : 'ผล IQC นอกเกณฑ์สะสม' }}</div>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-white/90 border border-emerald-300 text-right shadow-sm">
+                  <div class="font-display font-bold text-lg text-emerald-800 tabular-nums leading-tight">
+                    {{ formatIqcVal(iqcMode === 'percent' ? iqcReport.grandTotal.avgPct : iqcReport.grandTotal.totalOut, true) || '-' }}
+                    <span v-if="iqcMode === 'out'" class="text-[11px] font-normal text-emerald-600">ครั้ง</span>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <div v-for="(val, mIdx) in (iqcMode === 'percent' ? iqcReport.grandTotal.pctMonths : iqcReport.grandTotal.outMonths)" :key="mIdx"
+                     class="rounded-xl px-2 py-1.5 text-center border"
+                     :class="iqcCardPillClass(val)">
+                  <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                  <div class="text-xs tabular-nums">{{ val === null ? '-' : formatIqcVal(val, true) }}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Department Cards -->
+            <div v-for="(d, dIdx) in filteredIqcDepartments" :key="'card-iqc-' + d.dept"
+                 class="glass-card rounded-2xl overflow-hidden border border-slate-200/90">
+              <!-- Card Header -->
+              <div @click="toggleIqcDept(d.dept)"
+                   class="px-4 py-3 bg-[#E0F2FE]/85 hover:bg-sky-100 cursor-pointer flex items-center justify-between gap-2 transition">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white text-sky-700 border border-sky-300 font-bold text-xs shrink-0">
+                    {{ (expandedIqcDepts[d.dept] || iqcSearch) ? '−' : '+' }}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="font-display font-bold text-sm text-[#0369A1] truncate">{{ dIdx + 1 }}. {{ d.dept }}</div>
+                    <div class="text-[11px] text-sky-700/80">{{ d.items.length }} รายการทดสอบ • แตะเพื่อดูรายละเอียด</div>
+                  </div>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl border text-right shrink-0"
+                     :class="iqcCardPillClass(iqcMode === 'percent' ? d.avgPct : d.totalOut)">
+                  <div class="font-display font-bold text-sm tabular-nums">
+                    {{ formatIqcVal(iqcMode === 'percent' ? d.avgPct : d.totalOut, true) || '-' }}
+                    <span v-if="iqcMode === 'out'" class="text-[10px] font-normal">ครั้ง</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dept 4x3 Monthly Grid -->
+              <div class="p-3 bg-white/90">
+                <div class="grid grid-cols-4 gap-1.5">
+                  <div v-for="(val, mIdx) in (iqcMode === 'percent' ? d.pctMonths : d.outMonths)" :key="mIdx"
+                       class="rounded-xl px-1.5 py-1.5 text-center border"
+                       :class="iqcCardPillClass(val)">
+                    <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                    <div class="text-xs tabular-nums">{{ val === null ? '-' : formatIqcVal(val, true) }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Expanded Sub-Items (Test Items) -->
+              <div v-if="expandedIqcDepts[d.dept] || iqcSearch" class="border-t border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <div v-for="it in d.items" :key="'card-item-' + it.name"
+                     class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="text-xs font-semibold text-slate-700 leading-snug">{{ it.name }}</div>
+                    <span class="px-2 py-0.5 rounded-lg text-xs tabular-nums shrink-0 border"
+                          :class="iqcCardPillClass(iqcMode === 'percent' ? it.avgPct : it.totalOut)">
+                      {{ formatIqcVal(iqcMode === 'percent' ? it.avgPct : it.totalOut, true) || '-' }}<span v-if="iqcMode === 'out'" class="text-[10px] ml-0.5">ครั้ง</span>
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1">
+                    <div v-for="(val, mIdx) in (iqcMode === 'percent' ? it.pctMonths : it.outMonths)" :key="mIdx"
+                         class="rounded-lg px-1 py-1 text-center border text-[11px]"
+                         :class="iqcCardPillClass(val)">
+                      <span class="block text-[9px] font-normal opacity-75">{{ thaiMonths[mIdx] }}</span>
+                      <span class="tabular-nums">{{ val === null ? '-' : formatIqcVal(val, false) }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Report Table (Always rendered on print) -->
+          <div class="glass-card rounded-2xl overflow-hidden print-show-table"
+               :class="viewMode === 'table' ? 'block' : 'hidden'">
             <div class="report-table-wrap">
               <table class="report-table w-full border-collapse text-xs sm:text-[13px]">
                 <thead>
                   <tr class="bg-[#1E3A8A] text-white font-display">
-                    <th class="sticky-col-dept bg-[#1E3A8A] px-3 py-3 text-left min-w-[175px] border-r border-blue-800">หน่วยงาน / แผนก</th>
-                    <th class="px-3 py-3 text-left min-w-[190px] border-r border-blue-800">รายการทดสอบ (Test Item)</th>
+                    <th class="sticky-col-dept bg-[#1E3A8A] px-2.5 sm:px-3 py-3 text-left min-w-[125px] max-w-[140px] sm:min-w-[175px] sm:max-w-none border-r border-blue-800">หน่วยงาน / แผนก</th>
+                    <th class="px-3 py-3 text-left min-w-[145px] sm:min-w-[190px] border-r border-blue-800">รายการทดสอบ (Test Item)</th>
                     <th v-for="m in thaiMonths" :key="m" class="px-2 py-3 text-right min-w-[54px] border-r border-blue-800/70">{{ m }}</th>
                     <th class="px-3 py-3 text-right min-w-[92px] bg-[#0F2A6B]">
                       {{ iqcMode === 'percent' ? 'รวมเฉลี่ย (%)' : 'รวม (ครั้ง)' }}
@@ -912,7 +1120,7 @@
 
     <!-- FOOTER -->
     <footer class="no-print text-center py-4 text-[11px] text-slate-400">
-      LabKPI Hub PWA • ออกแบบเพื่อห้องปฏิบัติการทางการแพทย์ • ข้อมูลประมวลผลสดจาก Google Sheets
+      LabKPI Hub PWA • {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span>
     </footer>
   </div>
 
@@ -1190,6 +1398,7 @@ createApp({
 
     // Main App State
     const activeTab = ref('overview');
+    const viewMode = ref(window.innerWidth < 768 ? 'cards' : 'table');
     const initialLoading = ref(false);
     const syncing = ref(false);
     const lastUpdated = ref('');
@@ -1791,6 +2000,19 @@ createApp({
       return 'text-slate-400 font-normal';
     }
 
+    function iqcCardPillClass(val) {
+      if (val === null || val === undefined) return 'bg-slate-50/50 border-slate-100 text-slate-300 font-normal';
+      if (iqcMode.value === 'out') {
+        return val === 0
+          ? 'bg-slate-50 border-slate-100 text-slate-400 font-normal'
+          : 'bg-amber-100/90 border-amber-300 text-[#0369A1] font-bold';
+      }
+      const target = iqcSummary.value.target || 80;
+      if (val < target) return 'bg-rose-100 border-rose-300 text-rose-700 font-bold';
+      if (val < 100) return 'bg-amber-100/90 border-amber-300 text-[#0369A1] font-bold';
+      return 'bg-white/80 border-slate-100 text-slate-400 font-normal';
+    }
+
     function formatThaiDate(iso) {
       const d = parseISODate(iso);
       if (!d) return iso;
@@ -2072,13 +2294,13 @@ createApp({
       thaiMonths: THAI_MONTHS,
       apiUrl, inputApiUrl, authStep, isAuthenticated, isDemo, userRole,
       inputPin, rememberPin, authLoading, authError, labName, hospitalName, logoSrc, onLogoError, setupForm,
-      activeTab, initialLoading, syncing, lastUpdated, rawData,
+      activeTab, viewMode, initialLoading, syncing, lastUpdated, rawData,
       startDate, endDate, activePreset, fiscalPresets, applyPreset,
       bdMode, bdChartDept, expandedBdDepts, bdChartCanvas, breakdownReport, breakdownSummary,
       allBdExpanded, toggleBdDept, toggleAllBdDepts, formatBdVal, bdCellClass,
       iqcMode, iqcChartDept, iqcIncludeCurrentMonth, iqcSearch, expandedIqcDepts, iqcChartCanvas,
       iqcReport, filteredIqcDepartments, iqcSummary,
-      allIqcExpanded, toggleIqcDept, toggleAllIqcDepts, formatIqcVal, iqcCellClass,
+      allIqcExpanded, toggleIqcDept, toggleAllIqcDepts, formatIqcVal, iqcCellClass, iqcCardPillClass,
       showSettings, adminUnlockPin, settingsLoading, settingsError, settingsForm, qrContainer, magicShareUrl,
       toast, deferredPrompt, installPwa,
       connectApiUrl, submitInitSetup, submitLogin, fetchAllData, enterDemoMode, changeServerUrl, logout,
