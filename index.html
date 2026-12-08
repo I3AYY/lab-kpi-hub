@@ -303,6 +303,13 @@
                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-violet-400 outline-none" />
         </div>
 
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">🚫 ลิงก์ หรือ Sheet ID: อัตราปฏิเสธสิ่งส่งตรวจ</label>
+          <input v-model.trim="setupForm.rejectionSheetId" type="text"
+                 placeholder="วาง URL เต็มของ Google Sheet หรือ Sheet ID ได้เลย"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-rose-400 outline-none" />
+        </div>
+
         <div v-if="authError" class="text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
           {{ authError }}
         </div>
@@ -448,6 +455,12 @@
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
           <span>IQC ครบถ้วน</span>
         </button>
+        <button @click="activeTab = 'rejection'"
+                class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-medium whitespace-nowrap transition border inline-flex items-center gap-1.5"
+                :class="activeTab === 'rejection' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          <span>อัตราปฏิเสธสิ่งส่งตรวจ</span>
+        </button>
       </div>
     </header>
 
@@ -505,6 +518,18 @@
                 <span v-if="iqcCompleteSummary.configured"
                       class="w-2.5 h-2.5 rounded-full shrink-0 ring-2"
                       :class="iqcCompleteSummary.pass ? 'bg-emerald-400 ring-emerald-200/70' : 'bg-rose-400 ring-rose-200/70'"></span>
+              </button>
+
+              <button @click="activeTab = 'rejection'"
+                      class="w-full px-3 py-2.5 rounded-2xl text-left text-sm font-display font-medium transition flex items-center gap-2.5 border"
+                      :class="activeTab === 'rejection'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-md'
+                        : 'bg-white/70 text-slate-700 border-transparent hover:bg-rose-50/70 hover:border-rose-200'">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                <span class="truncate flex-1">อัตราปฏิเสธสิ่งส่งตรวจ</span>
+                <span v-if="rejectionSummary.configured"
+                      class="w-2.5 h-2.5 rounded-full shrink-0 ring-2"
+                      :class="rejectionSummary.pass ? 'bg-emerald-400 ring-emerald-200/70' : 'bg-rose-400 ring-rose-200/70'"></span>
               </button>
             </nav>
           </div>
@@ -569,7 +594,7 @@
 
       <!-- ==================== TAB 1: OVERVIEW DASHBOARD ==================== -->
       <section v-else-if="activeTab === 'overview'" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
           <!-- CARD 1: BREAKDOWN KPI -->
           <div @click="activeTab = 'breakdown'"
@@ -687,7 +712,7 @@
 
           <!-- CARD 3: IQC COMPLETENESS KPI -->
           <div @click="activeTab = 'iqcComplete'"
-               class="glass-card rounded-3xl p-5 sm:p-6 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition border-t-4 border-t-violet-400 flex flex-col justify-between md:col-span-2 xl:col-span-1">
+               class="glass-card rounded-3xl p-5 sm:p-6 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition border-t-4 border-t-violet-400 flex flex-col justify-between">
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div>
@@ -737,6 +762,63 @@
               </div>
               <div class="mt-2 flex items-center justify-between text-xs text-violet-700 font-medium">
                 <span>ดูทะเบียน IQC รายแผนก &amp; Export</span>
+                <span>เปิดรายงาน →</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD 4: SPECIMEN REJECTION RATE KPI -->
+          <div @click="activeTab = 'rejection'"
+               class="glass-card rounded-3xl p-5 sm:p-6 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition border-t-4 border-t-rose-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 mb-2">
+                    🚫 Pre-Analytical Quality
+                  </span>
+                  <h2 class="font-display font-bold text-lg text-slate-800">อัตราปฏิเสธสิ่งส่งตรวจ</h2>
+                </div>
+                <span v-if="rejectionSummary.configured"
+                      class="px-3 py-1 rounded-full text-xs font-display font-bold shrink-0 border"
+                      :class="rejectionSummary.pass ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'">
+                  {{ rejectionSummary.pass ? '✓ ผ่านเกณฑ์' : '✕ เกินเกณฑ์' }}
+                </span>
+              </div>
+
+              <div v-if="rejectionSummary.configured" class="mt-4 grid grid-cols-2 gap-3">
+                <div class="bg-rose-50/80 border border-rose-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">อัตราปฏิเสธรวม</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-rose-700 mt-0.5">
+                    {{ rejectionSummary.rateText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">เป้าหมาย: &lt; {{ rejectionSummary.target.toFixed(1) }}%</div>
+                </div>
+                <div class="bg-amber-50/80 border border-amber-100 rounded-2xl p-3.5">
+                  <div class="text-xs text-slate-500">จำนวนปฏิเสธสะสม</div>
+                  <div class="font-display text-2xl sm:text-3xl font-bold text-amber-700 mt-0.5">
+                    {{ rejectionSummary.countText }}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">ราย (จาก {{ rejectionSummary.totalSpecimensText }} สิ่งส่งตรวจ)</div>
+                </div>
+              </div>
+              <div v-else class="mt-4 p-4 rounded-2xl bg-slate-50 text-xs text-slate-500 text-center">
+                ยังไม่ได้เชื่อมต่อไฟล์ Google Sheet (ตั้งค่าได้ที่ปุ่ม ⚙️ ด้านบน)
+              </div>
+            </div>
+
+            <!-- Mini Monthly Bars -->
+            <div v-if="rejectionSummary.configured" class="mt-4 pt-3 border-t border-slate-200/70">
+              <div class="flex items-end gap-1 h-14">
+                <div v-for="(val, idx) in rejectionReport.grandTotal.countMonths" :key="'mini-rej-' + idx"
+                     class="flex-1 flex flex-col items-center justify-end h-full">
+                  <div class="w-full rounded-t-md transition-all"
+                       :class="val > 0 ? 'bg-rose-400' : 'bg-slate-200/70'"
+                       :style="{ height: miniBarHeight(val, rejectionReport.maxMonthCount) }"></div>
+                  <span class="text-[9px] text-slate-400 mt-1">{{ thaiMonths[idx] }}</span>
+                </div>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs text-rose-700 font-medium">
+                <span>ดูตารางแยกแผนก / ประเด็นปฏิเสธ &amp; Export</span>
                 <span>เปิดรายงาน →</span>
               </div>
             </div>
@@ -1690,6 +1772,522 @@
         </template>
       </section>
 
+
+      <!-- ==================== TAB 5: SPECIMEN REJECTION REPORT (KPI #4) ==================== -->
+      <section v-else-if="activeTab === 'rejection'" class="space-y-4">
+        <div v-if="!rawData.rejection" class="glass-card rounded-3xl p-8 text-center space-y-3">
+          <div class="text-3xl">🚫</div>
+          <div class="font-display font-semibold text-slate-700">ยังไม่ได้เชื่อมต่อ Google Sheet สำหรับ "อัตราปฏิเสธสิ่งส่งตรวจ"</div>
+          <p class="text-xs text-slate-500">กดปุ่ม ⚙️ ตั้งค่า มุมขวาบน เพื่อวางลิงก์หรือ Sheet ID ของไฟล์ที่มีชีท "ข้อมูลทั้งหมด_clean_data" และ "จำนวนสิ่งส่งตรวจประจำเดือน"</p>
+          <button v-if="!isDemo" @click="openSettingsModal"
+                  class="px-4 py-2 rounded-xl text-xs font-display font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm">
+            ⚙️ เปิดหน้าตั้งค่า Sheet ID
+          </button>
+        </div>
+        <template v-else>
+          <!-- Print-only formal header -->
+          <div class="print-only hidden mb-3 border-b-2 border-slate-800 pb-2">
+            <div class="text-lg font-display font-bold text-slate-900">รายงานตัวชี้วัด: อัตราปฏิเสธสิ่งส่งตรวจ</div>
+            <div class="text-xs text-slate-700 mt-0.5">
+              {{ labName }}<span v-if="hospitalName"> • {{ hospitalName }}</span> | ช่วงวันที่: {{ formatThaiDate(startDate) }} - {{ formatThaiDate(endDate) }} |
+              ตัวชี้วัด: {{ rejMode === 'percent' ? 'อัตราปฏิเสธสิ่งส่งตรวจ (%)' : 'จำนวนสิ่งส่งตรวจที่ปฏิเสธ (ราย)' }} |
+              จัดกลุ่ม: {{ rejGroupBy === 'section' ? 'แยกตามแผนก → ประเด็นปฏิเสธ' : 'แยกตามประเด็นปฏิเสธ (ทั้งหมด)' }}
+            </div>
+          </div>
+
+          <!-- Controls & Export Toolbar -->
+          <div class="no-print glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-display font-bold text-lg text-slate-800">🚫 อัตราปฏิเสธสิ่งส่งตรวจ</h2>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-display font-bold border"
+                        :class="rejectionSummary.pass ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'">
+                    {{ rejectionSummary.pass ? '✓ ผ่านเกณฑ์ (' + rejectionSummary.rateText + ')' : '✕ เกินเกณฑ์ (' + rejectionSummary.rateText + ')' }}
+                  </span>
+                </div>
+
+                <!-- Metric Toggle + Grouping Toggle -->
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                  <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button @click="rejMode = 'percent'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="rejMode === 'percent' ? 'bg-white text-rose-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      อัตราปฏิเสธสิ่งส่งตรวจ (%)
+                    </button>
+                    <button @click="rejMode = 'count'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="rejMode === 'count' ? 'bg-white text-rose-700 shadow-sm font-semibold' : 'text-slate-600'">
+                      จำนวนที่ปฏิเสธ (ราย)
+                    </button>
+                  </div>
+
+                  <div v-if="viewMode !== 'chart'" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button @click="rejGroupBy = 'section'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="rejGroupBy === 'section' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600'">
+                      แยกตามแผนก
+                    </button>
+                    <button @click="rejGroupBy = 'reason'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="rejGroupBy === 'reason' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600'">
+                      แยกตามประเด็นปฏิเสธ
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- View Toggle & Export Buttons -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 mr-1">
+                  <button @click="viewMode = 'chart'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'chart' ? 'bg-white text-rose-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span>กราฟ</span>
+                  </button>
+                  <button @click="viewMode = 'cards'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'cards' ? 'bg-white text-rose-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                    <span>การ์ด</span>
+                  </button>
+                  <button @click="viewMode = 'table'"
+                          class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition inline-flex items-center gap-1"
+                          :class="viewMode === 'table' ? 'bg-white text-rose-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-800'">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    <span>ตาราง</span>
+                  </button>
+                </div>
+                <button v-if="viewMode !== 'chart'" @click="toggleAllRejGroups"
+                        class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
+                  {{ allRejExpanded ? '➖ ย่อทั้งหมด' : '➕ ขยายรายการย่อยทั้งหมด' }}
+                </button>
+                <button @click="exportRejectionExcel"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                  📗 Excel
+                </button>
+                <button @click="exportRejectionCsv"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+                  📄 CSV
+                </button>
+                <button @click="printPdf"
+                        class="px-3 py-1.5 rounded-xl text-xs font-display font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+                  🖨️ PDF
+                </button>
+              </div>
+            </div>
+
+            <!-- Formula Bar & Search -->
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2 bg-slate-100/90 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
+              <div class="italic text-slate-600 leading-relaxed">
+                <strong>สูตรคำนวณ:</strong>
+                <span v-if="rejMode === 'count'">ผลรวมจำนวนสิ่งส่งตรวจที่ถูกปฏิเสธในช่วงวันที่ที่กำหนด (ราย)</span>
+                <span v-else>
+                  (จำนวนปฏิเสธ / จำนวนสิ่งส่งตรวจประจำเดือน)*100
+                  — <strong class="not-italic text-sky-700">Hemolysis</strong> ใช้ฐาน <strong>Chemistry</strong>,
+                  <strong class="not-italic text-rose-700">Clotted</strong> ใช้ฐาน <strong>Hematology</strong>,
+                  ประเด็นอื่นๆ ใช้ฐาน <strong>รวมทุกแผนก</strong>
+                  <span class="ml-1.5 font-semibold text-rose-700 not-italic">| เกณฑ์: &lt; {{ rejectionSummary.target.toFixed(1) }}%</span>
+                </span>
+              </div>
+
+              <div v-if="viewMode !== 'chart'" class="flex items-center gap-2 shrink-0">
+                <input v-model.trim="rejSearch" type="search" placeholder="🔍 ค้นหาประเด็นปฏิเสธ / แผนก..."
+                       class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs w-52 outline-none focus:ring-2 focus:ring-rose-400" />
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 1: CHART VIEW -->
+          <div v-if="viewMode === 'chart'" class="no-print space-y-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-rose-500">
+                <div class="text-xs text-slate-500">อัตราปฏิเสธรวม</div>
+                <div class="font-display text-2xl font-bold text-rose-700 mt-0.5">{{ rejectionSummary.rateText }}</div>
+                <div class="text-[10px] text-slate-400">เป้าหมาย &lt; {{ rejectionSummary.target.toFixed(1) }}%</div>
+              </div>
+              <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500">
+                <div class="text-xs text-slate-500">จำนวนปฏิเสธสะสม</div>
+                <div class="font-display text-2xl font-bold text-amber-700 mt-0.5">{{ rejectionSummary.countText }} <span class="text-xs font-normal text-slate-400">ราย</span></div>
+                <div class="text-[10px] text-slate-400">พบ {{ rejectionReport.reasons.length }} ประเด็นปฏิเสธ</div>
+              </div>
+              <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-sky-500">
+                <div class="text-xs text-slate-500">สิ่งส่งตรวจทั้งหมด</div>
+                <div class="font-display text-2xl font-bold text-sky-700 mt-0.5">{{ rejectionSummary.totalSpecimensText }}</div>
+                <div class="text-[10px] text-slate-400">รวมทุกแผนกในช่วงเวลา</div>
+              </div>
+              <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-violet-500">
+                <div class="text-xs text-slate-500">ประเด็นที่พบมากสุด</div>
+                <div class="font-display text-sm font-bold text-violet-800 mt-1 truncate" :title="rejectionSummary.topReason">
+                  {{ rejectionSummary.topReason }}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">{{ rejectionSummary.topReasonDetail }}</div>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 sm:p-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <h3 class="font-display font-semibold text-sm sm:text-base text-slate-700">
+                  📈 แนวโน้มรายเดือน ({{ rejMode === 'percent' ? 'อัตราปฏิเสธสิ่งส่งตรวจ %' : 'จำนวนสิ่งส่งตรวจที่ปฏิเสธ (ราย)' }})
+                </h3>
+                <select v-model="rejChartFilter" class="text-xs bg-white border border-slate-300 rounded-xl px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-400">
+                  <option value="ALL">ทุกแผนกรวมกัน</option>
+                  <optgroup label="แยกตามแผนก (Section)">
+                    <option v-for="s in rejectionReport.sections" :key="'ch-sec-' + s.section" :value="'SEC:' + s.section">แผนก: {{ s.section }}</option>
+                  </optgroup>
+                  <optgroup label="แยกตามประเด็นปฏิเสธ (Column C)">
+                    <option v-for="r in rejectionReport.reasons" :key="'ch-rsn-' + r.reason" :value="'RSN:' + r.reason">ประเด็น: {{ r.reason }} ({{ r.denomLabel }})</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="h-72 sm:h-96">
+                <canvas ref="rejChartCanvas"></canvas>
+              </div>
+            </div>
+
+            <!-- Top Reasons & Top Wards Summary -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="glass-card rounded-2xl p-4">
+                <h4 class="font-display font-semibold text-sm text-slate-700 mb-3">🏷️ อันดับประเด็นการปฏิเสธสิ่งส่งตรวจสูงสุด</h4>
+                <div v-if="rejectionReport.reasons.length === 0" class="text-xs text-slate-400 py-4 text-center">ไม่มีข้อมูลในช่วงเวลาที่เลือก</div>
+                <div v-else class="space-y-2.5">
+                  <div v-for="(r, idx) in rejectionReport.reasons.slice(0, 6)" :key="'top-r-' + r.reason" class="space-y-1">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="font-medium text-slate-700 truncate">{{ idx + 1 }}. {{ r.reason }} <span class="text-[10px] text-slate-400">({{ r.denomLabel }})</span></span>
+                      <span class="font-bold text-rose-700 tabular-nums shrink-0">{{ r.totalCount }} ราย ({{ r.totalPct.toFixed(2) }}%)</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div class="h-full bg-rose-400 rounded-full" :style="{ width: Math.max(4, Math.round((r.totalCount / Math.max(1, rejectionReport.reasons[0].totalCount)) * 100)) + '%' }"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="glass-card rounded-2xl p-4">
+                <h4 class="font-display font-semibold text-sm text-slate-700 mb-3">🏥 อันดับจุดที่สั่งตรวจที่ถูกปฏิเสธสูงสุด (Top Wards)</h4>
+                <div v-if="rejectionReport.topWards.length === 0" class="text-xs text-slate-400 py-4 text-center">ไม่มีข้อมูลในช่วงเวลาที่เลือก</div>
+                <div v-else class="space-y-2.5">
+                  <div v-for="(w, idx) in rejectionReport.topWards.slice(0, 6)" :key="'top-w-' + w.ward" class="space-y-1">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="font-medium text-slate-700 truncate">{{ idx + 1 }}. {{ w.ward }}</span>
+                      <span class="font-bold text-amber-700 tabular-nums shrink-0">{{ w.count }} ราย</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div class="h-full bg-amber-400 rounded-full" :style="{ width: Math.max(4, Math.round((w.count / Math.max(1, rejectionReport.topWards[0].count)) * 100)) + '%' }"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 2: MOBILE-FRIENDLY VERTICAL CARD VIEW -->
+          <div v-if="viewMode === 'cards'" class="no-print space-y-3">
+            <!-- Grand Total Hero Card -->
+            <div class="glass-card rounded-2xl p-4 border-2 border-emerald-300 bg-gradient-to-br from-emerald-50/95 to-teal-50/70">
+              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-emerald-200">
+                <div>
+                  <div class="font-display font-bold text-sm text-emerald-900">รวมทั้งสิ้น (ทุกแผนก)</div>
+                  <div class="text-[11px] text-emerald-700">
+                    สิ่งส่งตรวจรวม {{ rejectionSummary.totalSpecimensText }} ราย • ปฏิเสธ {{ rejectionSummary.countText }} ราย
+                  </div>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-white/90 border border-emerald-300 text-right shadow-sm">
+                  <div class="font-display font-bold text-lg text-emerald-800 tabular-nums leading-tight">
+                    {{ formatRejVal(rejMode === 'percent' ? rejectionReport.grandTotal.totalPct : rejectionReport.grandTotal.totalCount, true) }}
+                    <span v-if="rejMode === 'count'" class="text-[11px] font-normal text-emerald-600">ราย</span>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <div v-for="(val, mIdx) in (rejMode === 'percent' ? rejectionReport.grandTotal.pctMonths : rejectionReport.grandTotal.countMonths)" :key="mIdx"
+                     class="rounded-xl px-2 py-1.5 text-center border"
+                     :class="rejCardPillClass(val)">
+                  <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                  <div class="text-xs tabular-nums">{{ formatRejVal(val, true) }}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cards grouped by SECTION -->
+            <template v-if="rejGroupBy === 'section'">
+              <div v-for="(s, sIdx) in filteredRejSections" :key="'card-rej-sec-' + s.section"
+                   class="glass-card rounded-2xl overflow-hidden border border-slate-200/90">
+                <div @click="toggleRejGroup('SEC:' + s.section)"
+                     class="px-4 py-3 bg-[#E0F2FE]/85 hover:bg-sky-100 cursor-pointer flex items-center justify-between gap-2 transition">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white text-sky-700 border border-sky-300 font-bold text-xs shrink-0">
+                      {{ (expandedRejGroups['SEC:' + s.section] || rejSearch) ? '−' : '+' }}
+                    </span>
+                    <div class="min-w-0">
+                      <div class="font-display font-bold text-sm text-[#0369A1] truncate">{{ sIdx + 1 }}. {{ s.section }}</div>
+                      <div class="text-[11px] text-sky-700/80">
+                        {{ s.reasons.length }} ประเด็นปฏิเสธ • สิ่งส่งตรวจ {{ s.totalSpecimens.toLocaleString() }} ราย
+                      </div>
+                    </div>
+                  </div>
+                  <div class="px-2.5 py-1 rounded-xl border text-right shrink-0"
+                       :class="rejCardPillClass(rejMode === 'percent' ? s.totalPct : s.totalCount)">
+                    <div class="font-display font-bold text-sm tabular-nums">
+                      {{ formatRejVal(rejMode === 'percent' ? s.totalPct : s.totalCount, true) }}
+                      <span v-if="rejMode === 'count'" class="text-[10px] font-normal">ราย</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="p-3 bg-white/90">
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <div v-for="(val, mIdx) in (rejMode === 'percent' ? s.pctMonths : s.countMonths)" :key="mIdx"
+                         class="rounded-xl px-1.5 py-1.5 text-center border"
+                         :class="rejCardPillClass(val)">
+                      <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                      <div class="text-xs tabular-nums">{{ formatRejVal(val, true) }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="expandedRejGroups['SEC:' + s.section] || rejSearch" class="border-t border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                  <div v-if="s.reasons.length === 0" class="text-center text-xs text-slate-400 py-2">ไม่มีรายการปฏิเสธในช่วงเวลาที่เลือก</div>
+                  <div v-for="r in s.reasons" :key="'card-sr-' + s.section + '-' + r.reason"
+                       class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <div>
+                        <div class="text-xs font-semibold text-slate-700 leading-snug">{{ r.reason }}</div>
+                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] text-slate-500">{{ r.denomLabel }}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-lg text-xs tabular-nums shrink-0 border"
+                            :class="rejCardPillClass(rejMode === 'percent' ? r.totalPct : r.totalCount)">
+                        {{ formatRejVal(rejMode === 'percent' ? r.totalPct : r.totalCount, true) }}<span v-if="rejMode === 'count'" class="text-[10px] ml-0.5">ราย</span>
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1">
+                      <div v-for="(val, mIdx) in (rejMode === 'percent' ? r.pctMonths : r.countMonths)" :key="mIdx"
+                           class="rounded-lg px-1 py-1 text-center border text-[11px]"
+                           :class="rejCardPillClass(val)">
+                        <span class="block text-[9px] font-normal opacity-75">{{ thaiMonths[mIdx] }}</span>
+                        <span class="tabular-nums">{{ formatRejVal(val, false) }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Cards grouped by REASON -->
+            <template v-else>
+              <div v-for="(r, rIdx) in filteredRejReasons" :key="'card-rej-rsn-' + r.reason"
+                   class="glass-card rounded-2xl overflow-hidden border border-slate-200/90">
+                <div @click="toggleRejGroup('RSN:' + r.reason)"
+                     class="px-4 py-3 bg-rose-50/85 hover:bg-rose-100/80 cursor-pointer flex items-center justify-between gap-2 transition">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white text-rose-700 border border-rose-300 font-bold text-xs shrink-0">
+                      {{ (expandedRejGroups['RSN:' + r.reason] || rejSearch) ? '−' : '+' }}
+                    </span>
+                    <div class="min-w-0">
+                      <div class="font-display font-bold text-sm text-rose-900 truncate">{{ rIdx + 1 }}. {{ r.reason }}</div>
+                      <div class="text-[11px] text-rose-700/80">{{ r.denomLabel }} • พบใน {{ r.bySection.length }} แผนก</div>
+                    </div>
+                  </div>
+                  <div class="px-2.5 py-1 rounded-xl border text-right shrink-0"
+                       :class="rejCardPillClass(rejMode === 'percent' ? r.totalPct : r.totalCount)">
+                    <div class="font-display font-bold text-sm tabular-nums">
+                      {{ formatRejVal(rejMode === 'percent' ? r.totalPct : r.totalCount, true) }}
+                      <span v-if="rejMode === 'count'" class="text-[10px] font-normal">ราย</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="p-3 bg-white/90">
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <div v-for="(val, mIdx) in (rejMode === 'percent' ? r.pctMonths : r.countMonths)" :key="mIdx"
+                         class="rounded-xl px-1.5 py-1.5 text-center border"
+                         :class="rejCardPillClass(val)">
+                      <div class="text-[10px] font-medium opacity-80">{{ thaiMonths[mIdx] }}</div>
+                      <div class="text-xs tabular-nums">{{ formatRejVal(val, true) }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="expandedRejGroups['RSN:' + r.reason] || rejSearch" class="border-t border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                  <div v-for="bs in r.bySection" :key="'card-rs-' + r.reason + '-' + bs.section"
+                       class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <span class="text-xs font-semibold text-slate-700">แผนก: {{ bs.section }}</span>
+                      <span class="px-2 py-0.5 rounded-lg text-xs tabular-nums border"
+                            :class="rejCardPillClass(rejMode === 'percent' ? bs.totalPct : bs.totalCount)">
+                        {{ formatRejVal(rejMode === 'percent' ? bs.totalPct : bs.totalCount, true) }}<span v-if="rejMode === 'count'" class="text-[10px] ml-0.5">ราย</span>
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1">
+                      <div v-for="(val, mIdx) in (rejMode === 'percent' ? bs.pctMonths : bs.countMonths)" :key="mIdx"
+                           class="rounded-lg px-1 py-1 text-center border text-[11px]"
+                           :class="rejCardPillClass(val)">
+                        <span class="block text-[9px] font-normal opacity-75">{{ thaiMonths[mIdx] }}</span>
+                        <span class="tabular-nums">{{ formatRejVal(val, false) }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- VIEW 3: UNIFIED TABLE VIEW (Full-width Desktop, Zero Horizontal Scroll, Inline Expandable Rows) -->
+          <div class="glass-card rounded-2xl overflow-hidden print-show-table"
+               :class="viewMode === 'table' ? 'block' : 'hidden'">
+            <div class="report-table-wrap">
+              <table class="report-table w-full text-xs sm:text-[13px]">
+                <thead>
+                  <tr class="text-white font-display">
+                    <th class="sticky-col-dept bg-[#1E3A8A] px-2.5 py-3 text-left min-w-[135px] lg:min-w-0 lg:w-[15%] border-r border-blue-800">
+                      {{ rejGroupBy === 'section' ? 'หน่วยงาน / แผนก' : 'ประเด็นการปฏิเสธ' }}
+                    </th>
+                    <th class="bg-[#1E3A8A] px-2.5 py-3 text-left min-w-[165px] lg:min-w-0 lg:w-[19%] border-r border-blue-800">
+                      {{ rejGroupBy === 'section' ? 'รายละเอียดการปฏิเสธ' : 'แผนก / ฐานคำนวณ' }}
+                    </th>
+                    <th v-for="m in thaiMonths" :key="m" class="bg-[#1E3A8A] px-1.5 lg:px-1 py-3 text-right min-w-[46px] lg:min-w-0 lg:w-[4.7%] border-r border-blue-800/70">{{ m }}</th>
+                    <th class="th-total-col bg-[#0F2A6B] px-2 py-3 text-right min-w-[82px] lg:min-w-0 lg:w-[9.6%]">
+                      {{ rejMode === 'percent' ? 'รวมเฉลี่ย (%)' : 'รวม (ราย)' }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- MODE A: GROUP BY SECTION -> REASON -->
+                  <template v-if="rejGroupBy === 'section'">
+                    <template v-for="(s, sIdx) in filteredRejSections" :key="'tbl-rej-sec-' + s.section">
+                      <!-- Sub-rows (Unique Reasons in this section) -->
+                      <template v-if="expandedRejGroups['SEC:' + s.section] || rejSearch">
+                        <tr v-if="s.reasons.length === 0" class="bg-white">
+                          <td class="sticky-col-dept bg-white px-2.5 py-2 border-r border-slate-200 text-slate-700 font-medium">{{ sIdx + 1 }}. {{ s.section }}</td>
+                          <td class="px-2.5 py-2 border-r border-slate-200 text-slate-400 italic">ไม่มีรายการปฏิเสธ</td>
+                          <td v-for="mIdx in 12" :key="mIdx" class="px-1.5 lg:px-1 py-2 text-right border-r border-slate-200 text-slate-400 tabular-nums">0</td>
+                          <td class="px-2 py-2 text-right text-slate-400 tabular-nums">0</td>
+                        </tr>
+                        <tr v-for="(r, rIdx) in s.reasons" :key="'tbl-sr-' + s.section + '-' + r.reason"
+                            :class="rIdx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'"
+                            class="hover:bg-rose-50/40 transition">
+                          <td class="sticky-col-dept px-2.5 py-2 border-r border-slate-200 text-slate-700 font-medium break-words"
+                              :class="rIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'">
+                            <span v-if="rIdx === 0">{{ sIdx + 1 }}. {{ s.section }}</span>
+                          </td>
+                          <td class="px-2.5 py-2 border-r border-slate-200 text-slate-700 break-words leading-snug">
+                            <span>{{ r.reason }}</span>
+                            <span v-if="rejMode === 'percent'" class="ml-1 inline-block px-1.5 py-0.2 rounded bg-slate-100 text-[10px] text-slate-500">{{ r.denomShort }}</span>
+                          </td>
+                          <td v-for="(val, mIdx) in (rejMode === 'percent' ? r.pctMonths : r.countMonths)" :key="mIdx"
+                              class="px-1.5 lg:px-1 py-2 text-right border-r border-slate-200 tabular-nums"
+                              :class="rejCellClass(val)">
+                            {{ formatRejVal(val, false) }}
+                          </td>
+                          <td class="px-2 py-2 text-right font-medium tabular-nums"
+                              :class="rejCellClass(rejMode === 'percent' ? r.totalPct : r.totalCount)">
+                            {{ formatRejVal(rejMode === 'percent' ? r.totalPct : r.totalCount, true) }}
+                          </td>
+                        </tr>
+                      </template>
+
+                      <!-- Section Subtotal Row -->
+                      <tr @click="toggleRejGroup('SEC:' + s.section)"
+                          class="dept-subtotal-row bg-[#E0F2FE] text-[#0369A1] font-bold cursor-pointer hover:bg-sky-200/70 transition">
+                        <td class="sticky-col-dept bg-[#E0F2FE] px-2.5 py-2.5 border-r border-sky-200 whitespace-nowrap lg:whitespace-normal break-words">
+                          <span class="no-print inline-flex items-center justify-center w-4 h-4 mr-1.5 rounded bg-white/90 text-sky-700 border border-sky-300 text-[10px]">
+                            {{ (expandedRejGroups['SEC:' + s.section] || rejSearch) ? '−' : '+' }}
+                          </span>
+                          รวม {{ s.section }}
+                        </td>
+                        <td class="px-2.5 py-2.5 border-r border-sky-200 text-[11px] font-normal text-sky-700/80">
+                          {{ s.reasons.length }} ประเด็น (สิ่งส่งตรวจ {{ s.totalSpecimens.toLocaleString() }})
+                        </td>
+                        <td v-for="(val, mIdx) in (rejMode === 'percent' ? s.pctMonths : s.countMonths)" :key="mIdx"
+                            class="px-1.5 lg:px-1 py-2.5 text-right border-r border-sky-200 tabular-nums"
+                            :class="rejCellClass(val)">
+                          {{ formatRejVal(val, true) }}
+                        </td>
+                        <td class="px-2 py-2.5 text-right tabular-nums"
+                            :class="rejCellClass(rejMode === 'percent' ? s.totalPct : s.totalCount)">
+                          {{ formatRejVal(rejMode === 'percent' ? s.totalPct : s.totalCount, true) }}
+                        </td>
+                      </tr>
+                    </template>
+                  </template>
+
+                  <!-- MODE B: GROUP BY REASON (ALL UNIQUE COLUMN C) -> SECTION -->
+                  <template v-else>
+                    <tr v-if="filteredRejReasons.length === 0">
+                      <td colspan="15" class="px-4 py-6 text-center text-slate-400">ไม่พบรายการปฏิเสธสิ่งส่งตรวจในช่วงวันที่หรือคำค้นหาที่กำหนด</td>
+                    </tr>
+                    <template v-for="(r, rIdx) in filteredRejReasons" :key="'tbl-rej-rsn-' + r.reason">
+                      <!-- Sub-rows (Breakdown by section for this reason) -->
+                      <template v-if="expandedRejGroups['RSN:' + r.reason]">
+                        <tr v-for="(bs, bIdx) in r.bySection" :key="'tbl-rs-' + r.reason + '-' + bs.section"
+                            :class="bIdx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'"
+                            class="hover:bg-rose-50/40 transition">
+                          <td class="sticky-col-dept px-2.5 py-2 border-r border-slate-200 text-slate-500 text-xs"
+                              :class="bIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'">
+                            <span v-if="bIdx === 0" class="pl-5 text-slate-400">↳ แยกแผนก</span>
+                          </td>
+                          <td class="px-2.5 py-2 border-r border-slate-200 text-slate-700 font-medium break-words">{{ bs.section }}</td>
+                          <td v-for="(val, mIdx) in (rejMode === 'percent' ? bs.pctMonths : bs.countMonths)" :key="mIdx"
+                              class="px-1.5 lg:px-1 py-2 text-right border-r border-slate-200 tabular-nums"
+                              :class="rejCellClass(val)">
+                            {{ formatRejVal(val, false) }}
+                          </td>
+                          <td class="px-2 py-2 text-right font-medium tabular-nums"
+                              :class="rejCellClass(rejMode === 'percent' ? bs.totalPct : bs.totalCount)">
+                            {{ formatRejVal(rejMode === 'percent' ? bs.totalPct : bs.totalCount, true) }}
+                          </td>
+                        </tr>
+                      </template>
+
+                      <!-- Reason Summary Row -->
+                      <tr @click="toggleRejGroup('RSN:' + r.reason)"
+                          class="dept-subtotal-row bg-[#E0F2FE] text-[#0369A1] font-bold cursor-pointer hover:bg-sky-200/70 transition">
+                        <td class="sticky-col-dept bg-[#E0F2FE] px-2.5 py-2.5 border-r border-sky-200 break-words leading-snug">
+                          <span class="no-print inline-flex items-center justify-center w-4 h-4 mr-1.5 rounded bg-white/90 text-sky-700 border border-sky-300 text-[10px]">
+                            {{ expandedRejGroups['RSN:' + r.reason] ? '−' : '+' }}
+                          </span>
+                          {{ rIdx + 1 }}. {{ r.reason }}
+                        </td>
+                        <td class="px-2.5 py-2.5 border-r border-sky-200 text-[11px] font-normal text-sky-800/90">
+                          {{ r.denomLabel }} ({{ r.denomTotal.toLocaleString() }})
+                        </td>
+                        <td v-for="(val, mIdx) in (rejMode === 'percent' ? r.pctMonths : r.countMonths)" :key="mIdx"
+                            class="px-1.5 lg:px-1 py-2.5 text-right border-r border-sky-200 tabular-nums"
+                            :class="rejCellClass(val)">
+                          {{ formatRejVal(val, true) }}
+                        </td>
+                        <td class="px-2 py-2.5 text-right tabular-nums"
+                            :class="rejCellClass(rejMode === 'percent' ? r.totalPct : r.totalCount)">
+                          {{ formatRejVal(rejMode === 'percent' ? r.totalPct : r.totalCount, true) }}
+                        </td>
+                      </tr>
+                    </template>
+                  </template>
+
+                  <!-- Grand Total Row -->
+                  <tr class="grand-total-row bg-[#DCFCE7] text-[#15803D] font-bold">
+                    <td class="sticky-col-dept bg-[#DCFCE7] px-2.5 py-3 border-r border-emerald-200 font-display">รวมทั้งสิ้น</td>
+                    <td class="px-2.5 py-3 border-r border-emerald-200 text-[11px] font-normal text-emerald-700">
+                      สิ่งส่งตรวจรวม {{ rejectionSummary.totalSpecimensText }} ราย
+                    </td>
+                    <td v-for="(val, mIdx) in (rejMode === 'percent' ? rejectionReport.grandTotal.pctMonths : rejectionReport.grandTotal.countMonths)" :key="mIdx"
+                        class="px-1.5 lg:px-1 py-3 text-right border-r border-emerald-200 tabular-nums"
+                        :class="rejCellClass(val)">
+                      {{ formatRejVal(val, true) }}
+                    </td>
+                    <td class="px-2 py-3 text-right tabular-nums"
+                        :class="rejCellClass(rejMode === 'percent' ? rejectionReport.grandTotal.totalPct : rejectionReport.grandTotal.totalCount)">
+                      {{ formatRejVal(rejMode === 'percent' ? rejectionReport.grandTotal.totalPct : rejectionReport.grandTotal.totalCount, true) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+      </section>
+
         </main>
 
         <!-- FOOTER + SERVICE DURATION STATUS (Since 5 Dec 2026) -->
@@ -1788,6 +2386,17 @@
               <span class="text-slate-600">เกณฑ์เป้าหมาย (&gt;= %):</span>
               <input v-model.number="settingsForm.iqcCompleteTarget" type="number" step="1" min="0" max="100"
                      class="w-20 px-2 py-1 rounded-lg border border-violet-200 bg-white text-center font-semibold" />
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
+            <div class="text-xs font-display font-bold text-rose-900">🚫 ไฟล์ KPI 4: อัตราปฏิเสธสิ่งส่งตรวจ</div>
+            <input v-model.trim="settingsForm.rejectionSheetId" type="text" placeholder="วาง URL เต็ม หรือ Sheet ID (ชีท ข้อมูลทั้งหมด_clean_data & จำนวนสิ่งส่งตรวจประจำเดือน)"
+                   class="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs outline-none" />
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-600">เกณฑ์เป้าหมาย (&lt; %):</span>
+              <input v-model.number="settingsForm.rejectionTarget" type="number" step="0.1" min="0"
+                     class="w-20 px-2 py-1 rounded-lg border border-rose-200 bg-white text-center font-semibold" />
             </div>
           </div>
 
@@ -1965,8 +2574,20 @@ function buildDemoData() {
         { date: '2026-08-11', department: 'โลหิตวิทยา', testItem: 'PTT', outCount: 2, ref: '' }
       ]
     },
-    iqcComplete: {"title": "การควบคุมคุณภาพภายใน (IQC) ครบถ้วน", "targetPercent": 100.0, "departments": [{"department": "เคมีคลินิก", "items": [{"no": "1", "test": "Glucose (GLU)", "principle": "GOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "Blood Urea Nitrogen (BUN)", "principle": "Urease-GLDH, UV", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "Creatinine (CREA)", "principle": "Sarcosine Oxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "4", "test": "Calcium (Ca)", "principle": "Arsenazo III", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "5", "test": "Uric Acid (UA)", "principle": "Uricase-Peroxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "6", "test": "Sodium (Na+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "7", "test": "Potassium (K+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "8", "test": "Chloride (Cl-)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "9", "test": "Carbon Dioxide (CO2)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "10", "test": "Total Cholesterol (TC)", "principle": "CHOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "11", "test": "Triglycerides (TG)", "principle": "GPO-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "12", "test": "HDL-Cholesterol (HDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "13", "test": "LDL-Cholesterol (LDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "14", "test": "Total Protein (TP)", "principle": "Biuret", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "15", "test": "Albumin (ALB)", "principle": "Bromcresol Green", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "16", "test": "Total Bilirubin (TBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "17", "test": "Direct Bilirubin (DBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "18", "test": "Aspartate aminotransferase (AST)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "19", "test": "Alanine aminotransferase (ALT)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "20", "test": "Alkaline phosphatase (ALP)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "21", "test": "Magnesium (Mg)", "principle": "Xylidyl blue", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "22", "test": "Phosphorus (P)", "principle": "Phosphomolybdate", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s/4:1s/8x N=2 R=2", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "23", "test": "Lactate Dehydrogenase (LDH)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "24", "test": "Hemoglobin A1c (HbA1c)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "HbA1c Control (2 Level)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "25", "test": "C-Reactive Protein (CRP)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ CRP Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "26", "test": "Cardiac Troponin T (CTn T)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ TnT Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "27", "test": "Blood Ketone", "principle": "Enzymatic", "analyzer": "MultiSure GK Blood Glucose and Ketone Monitoring System", "iqc": "ApexBio Multisure GK Ketone control solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "28", "test": "Blood Glucose (DTX)", "principle": "Enzymatic", "analyzer": "Contour™ Plus Blood Glucose Monitoring System", "iqc": "Contour™ Plus Blood Glucose Control Solution", "iqcCompany": "Ascensia Diabetes Care Holdings AG.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "29", "test": "Blood Lactate", "principle": "Enzymatic", "analyzer": "THE EDGE Blood Lactate Monitoring System", "iqc": "The EDGE Blood Lactate Control Solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}]}, {"department": "โลหิตวิทยา", "items": [{"no": "1", "test": "CBC", "principle": "Electrical Impedance / Flow Cytometry", "analyzer": "Mindray, BC-760", "iqc": "BC-6D Hematology Control (Low, Normal, High)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "1:3s / 2:2s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "PT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "PTT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}]}, {"department": "ภูมิคุ้มกันวิทยา", "items": [{"no": "1", "test": "Anti-HIV", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HIV Control (N, P1, P2)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "HBsAg", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HBsAg Control (N, P)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "SARS-CoV-2 (ตัวอย่างไม่ครบ)", "principle": "Lateral Flow", "analyzer": "Rapid Test", "iqc": "", "iqcCompany": "", "criteria": "", "frequency": ""}]}]}
+    iqcComplete: {"title": "การควบคุมคุณภาพภายใน (IQC) ครบถ้วน", "targetPercent": 100.0, "departments": [{"department": "เคมีคลินิก", "items": [{"no": "1", "test": "Glucose (GLU)", "principle": "GOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "Blood Urea Nitrogen (BUN)", "principle": "Urease-GLDH, UV", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "Creatinine (CREA)", "principle": "Sarcosine Oxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "4", "test": "Calcium (Ca)", "principle": "Arsenazo III", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "5", "test": "Uric Acid (UA)", "principle": "Uricase-Peroxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "6", "test": "Sodium (Na+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "7", "test": "Potassium (K+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "8", "test": "Chloride (Cl-)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "9", "test": "Carbon Dioxide (CO2)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "10", "test": "Total Cholesterol (TC)", "principle": "CHOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "11", "test": "Triglycerides (TG)", "principle": "GPO-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "12", "test": "HDL-Cholesterol (HDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "13", "test": "LDL-Cholesterol (LDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "14", "test": "Total Protein (TP)", "principle": "Biuret", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "15", "test": "Albumin (ALB)", "principle": "Bromcresol Green", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "16", "test": "Total Bilirubin (TBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "17", "test": "Direct Bilirubin (DBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "18", "test": "Aspartate aminotransferase (AST)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "19", "test": "Alanine aminotransferase (ALT)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "20", "test": "Alkaline phosphatase (ALP)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "21", "test": "Magnesium (Mg)", "principle": "Xylidyl blue", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "22", "test": "Phosphorus (P)", "principle": "Phosphomolybdate", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s/4:1s/8x N=2 R=2", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "23", "test": "Lactate Dehydrogenase (LDH)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "24", "test": "Hemoglobin A1c (HbA1c)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "HbA1c Control (2 Level)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "25", "test": "C-Reactive Protein (CRP)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ CRP Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "26", "test": "Cardiac Troponin T (CTn T)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ TnT Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "27", "test": "Blood Ketone", "principle": "Enzymatic", "analyzer": "MultiSure GK Blood Glucose and Ketone Monitoring System", "iqc": "ApexBio Multisure GK Ketone control solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "28", "test": "Blood Glucose (DTX)", "principle": "Enzymatic", "analyzer": "Contour™ Plus Blood Glucose Monitoring System", "iqc": "Contour™ Plus Blood Glucose Control Solution", "iqcCompany": "Ascensia Diabetes Care Holdings AG.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "29", "test": "Blood Lactate", "principle": "Enzymatic", "analyzer": "THE EDGE Blood Lactate Monitoring System", "iqc": "The EDGE Blood Lactate Control Solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}]}, {"department": "โลหิตวิทยา", "items": [{"no": "1", "test": "CBC", "principle": "Electrical Impedance / Flow Cytometry", "analyzer": "Mindray, BC-760", "iqc": "BC-6D Hematology Control (Low, Normal, High)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "1:3s / 2:2s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "PT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "PTT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}]}, {"department": "ภูมิคุ้มกันวิทยา", "items": [{"no": "1", "test": "Anti-HIV", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HIV Control (N, P1, P2)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "HBsAg", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HBsAg Control (N, P)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "SARS-CoV-2 (ตัวอย่างไม่ครบ)", "principle": "Lateral Flow", "analyzer": "Rapid Test", "iqc": "", "iqcCompany": "", "criteria": "", "frequency": ""}]}]},
+    rejection: {"title": "อัตราปฏิเสธสิ่งส่งตรวจ", "targetPercent": 1.0, "sections": ["Hematology", "Chemistry", "Immunology", "Blood Bank", "Microscopy", "Microbiology", "Outlab"], "monthlyVolumes": [{"date": "2025-10-31", "ym": "2025-10", "counts": {"Hematology": 1350, "Chemistry": 1634, "Immunology": 858, "Blood Bank": 43, "Microscopy": 472, "Microbiology": 5, "Outlab": 43}, "total": 4405}, {"date": "2025-11-30", "ym": "2025-11", "counts": {"Hematology": 1239, "Chemistry": 1516, "Immunology": 786, "Blood Bank": 37, "Microscopy": 424, "Microbiology": 4, "Outlab": 67}, "total": 4073}, {"date": "2025-12-31", "ym": "2025-12", "counts": {"Hematology": 1203, "Chemistry": 1508, "Immunology": 682, "Blood Bank": 27, "Microscopy": 402, "Microbiology": 4, "Outlab": 38}, "total": 3864}, {"date": "2026-01-31", "ym": "2026-01", "counts": {"Hematology": 1280, "Chemistry": 1590, "Immunology": 740, "Blood Bank": 35, "Microscopy": 440, "Microbiology": 6, "Outlab": 45}, "total": 4136}, {"date": "2026-10-31", "ym": "2026-10", "counts": {"Hematology": 1320, "Chemistry": 1610, "Immunology": 820, "Blood Bank": 40, "Microscopy": 460, "Microbiology": 5, "Outlab": 42}, "total": 4297}, {"date": "2026-11-30", "ym": "2026-11", "counts": {"Hematology": 1265, "Chemistry": 1540, "Immunology": 790, "Blood Bank": 36, "Microscopy": 430, "Microbiology": 5, "Outlab": 55}, "total": 4121}, {"date": "2026-12-31", "ym": "2026-12", "counts": {"Hematology": 1210, "Chemistry": 1495, "Immunology": 710, "Blood Bank": 31, "Microscopy": 415, "Microbiology": 4, "Outlab": 40}, "total": 3905}], "logs": [["2025-10-12", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2025-10-18", "Chemistry", "Hemolysis", "OPD ศัลยกรรม"], ["2025-10-20", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2025-11-05", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2025-11-14", "Hematology", "Clotted", "เคมีบำบัด"], ["2025-12-09", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-01-29", "Chemistry", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "รังสีรักษา"], ["2026-10-08", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-10-15", "Chemistry", "Hemolysis", "เคมีบำบัด"], ["2026-10-19", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-10-22", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2026-11-04", "Chemistry", "Hemolysis", "รังสีรักษา"], ["2026-11-17", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-11-25", "Immunology", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "OPD ศัลยกรรม"], ["2026-12-03", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"]]}
   };
+}
+
+function getRejectionDenomInfo(reason) {
+  const norm = String(reason || '').trim().toLowerCase();
+  if (norm === 'hemolysis' || norm.startsWith('hemolysis')) {
+    return { key: 'Chemistry', label: 'ฐาน: Chemistry', short: 'ฐาน Chemistry' };
+  }
+  if (norm === 'clotted' || norm.startsWith('clotted')) {
+    return { key: 'Hematology', label: 'ฐาน: Hematology', short: 'ฐาน Hematology' };
+  }
+  return { key: 'ALL', label: 'ฐาน: รวมทุกแผนก', short: 'ฐาน รวมทุกแผนก' };
 }
 
 function isValidIqcValue(val) {
@@ -2006,9 +2627,11 @@ createApp({
       breakdownSheetId: '',
       iqcSheetId: '',
       iqcCompleteSheetId: '',
+      rejectionSheetId: '',
       breakdownTarget: 1.0,
       iqcTarget: 80.0,
-      iqcCompleteTarget: 100.0
+      iqcCompleteTarget: 100.0,
+      rejectionTarget: 1.0
     });
 
     // Main App State
@@ -2041,7 +2664,7 @@ createApp({
     const initialLoading = ref(false);
     const syncing = ref(false);
     const lastUpdated = ref('');
-    const rawData = reactive({ breakdown: null, iqc: null, iqcComplete: null });
+    const rawData = reactive({ breakdown: null, iqc: null, iqcComplete: null, rejection: null });
 
     // Fiscal Year & Date Range State (Default: Current Fiscal Year)
     const fyAD = getCurrentFiscalYearAD();
@@ -2092,6 +2715,15 @@ createApp({
     const iqccChartCanvas = ref(null);
     let iqccChartInstance = null;
 
+    // Specimen Rejection View State (KPI #4)
+    const rejMode = ref('percent');      // 'percent' | 'count'
+    const rejGroupBy = ref('section');   // 'section' | 'reason'
+    const rejChartFilter = ref('ALL');
+    const rejSearch = ref('');
+    const expandedRejGroups = reactive({});
+    const rejChartCanvas = ref(null);
+    let rejChartInstance = null;
+
     // Settings Modal State
     const showSettings = ref(false);
     const adminUnlockPin = ref('');
@@ -2107,6 +2739,8 @@ createApp({
       iqcTarget: 80.0,
       iqcCompleteSheetId: '',
       iqcCompleteTarget: 100.0,
+      rejectionSheetId: '',
+      rejectionTarget: 1.0,
       newViewerPin: '',
       newAdminPin: ''
     });
@@ -2234,6 +2868,7 @@ createApp({
             rawData.breakdown = parsed.data.breakdown || null;
             rawData.iqc = parsed.data.iqc || null;
             rawData.iqcComplete = parsed.data.iqcComplete || null;
+            rawData.rejection = parsed.data.rejection || null;
             lastUpdated.value = (parsed.fetchedAt || '') + ' (แคช)';
             initialLoading.value = false;
             return true;
@@ -2248,7 +2883,7 @@ createApp({
         showToast('กำลังแสดงข้อมูลตัวอย่าง (Demo Mode)');
         return;
       }
-      const hasCached = Boolean(rawData.breakdown || rawData.iqc || rawData.iqcComplete);
+      const hasCached = Boolean(rawData.breakdown || rawData.iqc || rawData.iqcComplete || rawData.rejection);
       if (!hasCached) initialLoading.value = true;
       syncing.value = true;
       try {
@@ -2265,10 +2900,11 @@ createApp({
         rawData.breakdown = res.data.breakdown;
         rawData.iqc = res.data.iqc;
         rawData.iqcComplete = res.data.iqcComplete || null;
+        rawData.rejection = res.data.rejection || null;
         if (res.labName) { labName.value = res.labName; localStorage.setItem('labkpi_lab_name', res.labName); }
         if (res.hospitalName !== undefined) { hospitalName.value = res.hospitalName || ''; localStorage.setItem('labkpi_hospital_name', hospitalName.value); }
         lastUpdated.value = res.fetchedAt || '';
-        localStorage.setItem('labkpi_data_cache', JSON.stringify({ data: res.data, fetchedAt: res.fetchedAt }));
+        try { localStorage.setItem('labkpi_data_cache', JSON.stringify({ data: res.data, fetchedAt: res.fetchedAt })); } catch (_) {}
         if (forceRefresh) showToast('อัปเดตข้อมูลล่าสุดจาก Google Sheets แล้ว');
         if (res.errors && res.errors.length) showToast(res.errors.join(' | '), 'error');
       } catch (e) {
@@ -2287,6 +2923,7 @@ createApp({
       rawData.breakdown = demo.breakdown;
       rawData.iqc = demo.iqc;
       rawData.iqcComplete = demo.iqcComplete;
+      rawData.rejection = demo.rejection;
       lastUpdated.value = 'Demo Data';
       showToast('เข้าสู่โหมดทดลองใช้งานด้วยข้อมูลตัวอย่าง');
     }
@@ -2846,6 +3483,420 @@ createApp({
       downloadCsv(rows, `KPI_IQC_Completeness_${toISODate(new Date())}.csv`);
     }
 
+
+    /* ======================== CLIENT-SIDE ENGINE: SPECIMEN REJECTION (KPI #4) ======================== */
+    const rejectionReport = computed(() => {
+      const src = rawData.rejection;
+      if (!src) {
+        return {
+          sections: [],
+          reasons: [],
+          topWards: [],
+          grandTotal: { countMonths: Array(12).fill(0), pctMonths: Array(12).fill(0), totalCount: 0, totalPct: 0, totalSpecimens: 0 },
+          maxMonthCount: 1,
+          volByMonth: []
+        };
+      }
+      const sStr = startDate.value;
+      const eStr = endDate.value;
+      const startYM = sStr ? sStr.slice(0, 7) : '0000-00';
+      const endYM = eStr ? eStr.slice(0, 7) : '9999-99';
+
+      // Build monthly volume lookup within [startYM, endYM] mapped to FISCAL_MONTH_NUMS (index 0..11)
+      const volsInRange = (src.monthlyVolumes || []).filter(v => v.ym >= startYM && v.ym <= endYM);
+      const secVolMonths = {};   // lower(sec) -> Array(12)
+      const secVolTotals = {};   // lower(sec) -> number
+      const allVolMonths = Array(12).fill(0);
+      let allVolTotal = 0;
+
+      volsInRange.forEach(v => {
+        const mNum = Number(v.ym.slice(5, 7));
+        const mIdx = FISCAL_MONTH_NUMS.indexOf(mNum);
+        const tot = Number(v.total) || 0;
+        allVolTotal += tot;
+        if (mIdx !== -1) allVolMonths[mIdx] += tot;
+        Object.keys(v.counts || {}).forEach(secName => {
+          const lk = secName.trim().toLowerCase();
+          if (!secVolMonths[lk]) {
+            secVolMonths[lk] = Array(12).fill(0);
+            secVolTotals[lk] = 0;
+          }
+          const c = Number(v.counts[secName]) || 0;
+          secVolTotals[lk] += c;
+          if (mIdx !== -1) secVolMonths[lk][mIdx] += c;
+        });
+      });
+
+      function getDenomMonths(key) {
+        if (key === 'ALL') return allVolMonths;
+        return secVolMonths[key.toLowerCase()] || Array(12).fill(0);
+      }
+      function getDenomTotal(key) {
+        if (key === 'ALL') return allVolTotal;
+        return secVolTotals[key.toLowerCase()] || 0;
+      }
+
+      // Normalize compact array logs [date, section, reason, ward] or object logs
+      const filteredLogs = [];
+      const wardCounts = {};
+      const sectionOrder = [...(src.sections || [])];
+      const sectionSet = new Set(sectionOrder);
+
+      (src.logs || []).forEach(entry => {
+        const date = Array.isArray(entry) ? entry[0] : (entry.date || '');
+        if (!date || date < sStr || date > eStr) return;
+        const section = String(Array.isArray(entry) ? entry[1] : (entry.section || 'ไม่ระบุแผนก')).trim() || 'ไม่ระบุแผนก';
+        const reason = String(Array.isArray(entry) ? entry[2] : (entry.reason || '')).trim();
+        const ward = String(Array.isArray(entry) ? entry[3] : (entry.ward || '')).trim();
+        if (!reason) return;
+        const mNum = Number(date.slice(5, 7));
+        const mIdx = FISCAL_MONTH_NUMS.indexOf(mNum);
+        if (mIdx === -1) return;
+
+        if (!sectionSet.has(section)) {
+          sectionSet.add(section);
+          sectionOrder.push(section);
+        }
+        if (ward) wardCounts[ward] = (wardCounts[ward] || 0) + 1;
+        filteredLogs.push({ date, mIdx, section, reason, ward });
+      });
+
+      // Aggregate by Section -> Reason (Column C unique)
+      const sections = sectionOrder.map(sec => {
+        const secLogs = filteredLogs.filter(l => l.section === sec);
+        const reasonMap = {};
+        secLogs.forEach(l => {
+          if (!reasonMap[l.reason]) reasonMap[l.reason] = Array(12).fill(0);
+          reasonMap[l.reason][l.mIdx] += 1;
+        });
+
+        const reasons = Object.keys(reasonMap).map(rsn => {
+          const countMonths = reasonMap[rsn];
+          const totalCount = countMonths.reduce((a, b) => a + b, 0);
+          const denomInfo = getRejectionDenomInfo(rsn);
+          const dMonths = getDenomMonths(denomInfo.key);
+          const dTotal = getDenomTotal(denomInfo.key);
+          const pctMonths = countMonths.map((c, i) => dMonths[i] > 0 ? (c / dMonths[i]) * 100 : 0);
+          const totalPct = dTotal > 0 ? (totalCount / dTotal) * 100 : 0;
+          return {
+            reason: rsn,
+            denomKey: denomInfo.key,
+            denomLabel: denomInfo.label,
+            denomShort: denomInfo.short,
+            denomTotal: dTotal,
+            countMonths,
+            pctMonths,
+            totalCount,
+            totalPct
+          };
+        }).sort((a, b) => b.totalCount - a.totalCount || a.reason.localeCompare(b.reason, 'th'));
+
+        const countMonths = Array(12).fill(0);
+        secLogs.forEach(l => { countMonths[l.mIdx] += 1; });
+        const totalCount = secLogs.length;
+        const secDenomMonths = getDenomMonths(sec);
+        const secDenomTotal = getDenomTotal(sec);
+        const pctMonths = countMonths.map((c, i) => secDenomMonths[i] > 0 ? (c / secDenomMonths[i]) * 100 : 0);
+        const totalPct = secDenomTotal > 0 ? (totalCount / secDenomTotal) * 100 : 0;
+
+        return {
+          section: sec,
+          reasons,
+          countMonths,
+          pctMonths,
+          totalCount,
+          totalPct,
+          totalSpecimens: secDenomTotal
+        };
+      });
+
+      // Aggregate by Reason (All unique Column C across lab) -> Section
+      const globalReasonMap = {};
+      filteredLogs.forEach(l => {
+        if (!globalReasonMap[l.reason]) globalReasonMap[l.reason] = { countMonths: Array(12).fill(0), bySec: {} };
+        globalReasonMap[l.reason].countMonths[l.mIdx] += 1;
+        if (!globalReasonMap[l.reason].bySec[l.section]) globalReasonMap[l.reason].bySec[l.section] = Array(12).fill(0);
+        globalReasonMap[l.reason].bySec[l.section][l.mIdx] += 1;
+      });
+
+      const reasons = Object.keys(globalReasonMap).map(rsn => {
+        const entry = globalReasonMap[rsn];
+        const countMonths = entry.countMonths;
+        const totalCount = countMonths.reduce((a, b) => a + b, 0);
+        const denomInfo = getRejectionDenomInfo(rsn);
+        const dMonths = getDenomMonths(denomInfo.key);
+        const dTotal = getDenomTotal(denomInfo.key);
+        const pctMonths = countMonths.map((c, i) => dMonths[i] > 0 ? (c / dMonths[i]) * 100 : 0);
+        const totalPct = dTotal > 0 ? (totalCount / dTotal) * 100 : 0;
+
+        const bySection = Object.keys(entry.bySec).map(sec => {
+          const sCounts = entry.bySec[sec];
+          const sTot = sCounts.reduce((a, b) => a + b, 0);
+          const sPctMonths = sCounts.map((c, i) => dMonths[i] > 0 ? (c / dMonths[i]) * 100 : 0);
+          const sTotPct = dTotal > 0 ? (sTot / dTotal) * 100 : 0;
+          return { section: sec, countMonths: sCounts, pctMonths: sPctMonths, totalCount: sTot, totalPct: sTotPct };
+        }).sort((a, b) => b.totalCount - a.totalCount);
+
+        return {
+          reason: rsn,
+          denomKey: denomInfo.key,
+          denomLabel: denomInfo.label,
+          denomShort: denomInfo.short,
+          denomTotal: dTotal,
+          countMonths,
+          pctMonths,
+          totalCount,
+          totalPct,
+          bySection
+        };
+      }).sort((a, b) => b.totalCount - a.totalCount || a.reason.localeCompare(b.reason, 'th'));
+
+      // Grand Total
+      const grandCountMonths = Array(12).fill(0);
+      filteredLogs.forEach(l => { grandCountMonths[l.mIdx] += 1; });
+      const grandTotalCount = filteredLogs.length;
+      const grandPctMonths = grandCountMonths.map((c, i) => allVolMonths[i] > 0 ? (c / allVolMonths[i]) * 100 : 0);
+      const grandTotalPct = allVolTotal > 0 ? (grandTotalCount / allVolTotal) * 100 : 0;
+      const maxMonthCount = Math.max(1, ...grandCountMonths);
+
+      const topWards = Object.keys(wardCounts)
+        .map(w => ({ ward: w, count: wardCounts[w] }))
+        .sort((a, b) => b.count - a.count);
+
+      return {
+        sections,
+        reasons,
+        topWards,
+        grandTotal: {
+          countMonths: grandCountMonths,
+          pctMonths: grandPctMonths,
+          totalCount: grandTotalCount,
+          totalPct: grandTotalPct,
+          totalSpecimens: allVolTotal
+        },
+        maxMonthCount,
+        volByMonth: volsInRange
+      };
+    });
+
+    const filteredRejSections = computed(() => {
+      const q = rejSearch.value.toLowerCase();
+      if (!q) return rejectionReport.value.sections;
+      return rejectionReport.value.sections
+        .map(s => {
+          const secMatch = s.section.toLowerCase().includes(q);
+          const matchedReasons = secMatch ? s.reasons : s.reasons.filter(r => r.reason.toLowerCase().includes(q));
+          return { ...s, reasons: matchedReasons, _keep: secMatch || matchedReasons.length > 0 };
+        })
+        .filter(s => s._keep);
+    });
+
+    const filteredRejReasons = computed(() => {
+      const q = rejSearch.value.toLowerCase();
+      if (!q) return rejectionReport.value.reasons;
+      return rejectionReport.value.reasons.filter(r =>
+        r.reason.toLowerCase().includes(q) ||
+        r.denomLabel.toLowerCase().includes(q) ||
+        r.bySection.some(bs => bs.section.toLowerCase().includes(q))
+      );
+    });
+
+    const rejectionSummary = computed(() => {
+      if (!rawData.rejection) return { configured: false };
+      const target = Number(rawData.rejection.targetPercent) || 1.0;
+      const rep = rejectionReport.value;
+      const pct = rep.grandTotal.totalPct;
+      const cnt = rep.grandTotal.totalCount;
+      const top = rep.reasons[0] || null;
+      return {
+        configured: true,
+        target,
+        pass: pct < target,
+        rateText: pct === 0 ? '0.00%' : `${pct.toFixed(2)}%`,
+        countText: cnt.toLocaleString(),
+        totalSpecimensText: rep.grandTotal.totalSpecimens.toLocaleString(),
+        topReason: top ? top.reason : 'ไม่มีรายการปฏิเสธ',
+        topReasonDetail: top ? `${top.totalCount.toLocaleString()} ราย (${top.totalPct.toFixed(2)}% • ${top.denomLabel})` : '-'
+      };
+    });
+
+    const allRejExpanded = computed(() => {
+      if (rejGroupBy.value === 'section') {
+        const list = rejectionReport.value.sections;
+        return list.length > 0 && list.every(s => expandedRejGroups['SEC:' + s.section]);
+      }
+      const list = rejectionReport.value.reasons;
+      return list.length > 0 && list.every(r => expandedRejGroups['RSN:' + r.reason]);
+    });
+    function toggleRejGroup(key) { expandedRejGroups[key] = !expandedRejGroups[key]; }
+    function toggleAllRejGroups() {
+      const next = !allRejExpanded.value;
+      if (rejGroupBy.value === 'section') {
+        rejectionReport.value.sections.forEach(s => { expandedRejGroups['SEC:' + s.section] = next; });
+      } else {
+        rejectionReport.value.reasons.forEach(r => { expandedRejGroups['RSN:' + r.reason] = next; });
+      }
+    }
+
+    function formatRejVal(val, showPercentSign) {
+      if (val === null || val === undefined) return '';
+      if (val === 0) return '0';
+      if (rejMode.value === 'count') return Math.round(val).toLocaleString();
+      return showPercentSign ? `${val.toFixed(2)}%` : val.toFixed(2);
+    }
+
+    function rejCellClass(val) {
+      if (val === 0) return 'text-slate-400 font-normal';
+      if (rejMode.value === 'percent' && val >= (rejectionSummary.value.target || 1.0)) {
+        return 'bg-rose-100 text-rose-700 font-bold';
+      }
+      if (val > 0) return 'bg-amber-100/90 text-[#0369A1] font-bold';
+      return '';
+    }
+
+    function rejCardPillClass(val) {
+      if (val === 0) return 'bg-slate-50 border-slate-100 text-slate-400 font-normal';
+      if (rejMode.value === 'percent' && val >= (rejectionSummary.value.target || 1.0)) {
+        return 'bg-rose-100 border-rose-300 text-rose-700 font-bold';
+      }
+      return 'bg-amber-100/90 border-amber-300 text-[#0369A1] font-bold';
+    }
+
+    function renderRejChart() {
+      if (activeTab.value !== 'rejection' || viewMode.value !== 'chart' || !rejChartCanvas.value || !rawData.rejection) return;
+      if (rejChartInstance) { rejChartInstance.destroy(); rejChartInstance = null; }
+
+      const isPct = rejMode.value === 'percent';
+      const flt = rejChartFilter.value;
+      let series = Array(12).fill(0);
+      let labelText = isPct ? 'อัตราปฏิเสธสิ่งส่งตรวจ (%)' : 'จำนวนปฏิเสธ (ราย)';
+
+      if (flt === 'ALL') {
+        series = isPct ? rejectionReport.value.grandTotal.pctMonths : rejectionReport.value.grandTotal.countMonths;
+      } else if (flt.startsWith('SEC:')) {
+        const secName = flt.slice(4);
+        const found = rejectionReport.value.sections.find(s => s.section === secName);
+        if (found) {
+          series = isPct ? found.pctMonths : found.countMonths;
+          labelText = `${secName} (${isPct ? '%' : 'ราย'})`;
+        }
+      } else if (flt.startsWith('RSN:')) {
+        const rsnName = flt.slice(4);
+        const found = rejectionReport.value.reasons.find(r => r.reason === rsnName);
+        if (found) {
+          series = isPct ? found.pctMonths : found.countMonths;
+          labelText = `${rsnName} (${isPct ? '% ' + found.denomLabel : 'ราย'})`;
+        }
+      }
+
+      const target = rejectionSummary.value.target || 1.0;
+      const datasets = [{
+        label: labelText,
+        data: series.map(v => Number(v.toFixed(isPct ? 2 : 0))),
+        backgroundColor: series.map(v => (isPct && v >= target) ? 'rgba(225, 29, 72, 0.8)' : 'rgba(251, 113, 133, 0.78)'),
+        borderColor: '#E11D48',
+        borderWidth: 1.5,
+        borderRadius: 8
+      }];
+
+      if (isPct) {
+        datasets.push({
+          type: 'line',
+          label: `เกณฑ์เป้าหมาย (< ${target}%)`,
+          data: Array(12).fill(target),
+          borderColor: '#0EA5E9',
+          borderDash: [5, 5],
+          borderWidth: 2,
+          pointRadius: 0
+        });
+      }
+
+      rejChartInstance = new Chart(rejChartCanvas.value, {
+        type: 'bar',
+        data: { labels: THAI_MONTHS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { font: { family: 'Sarabun' } } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    watch([activeTab, viewMode, rejMode, rejChartFilter, startDate, endDate, () => rawData.rejection], () => {
+      if (activeTab.value === 'rejection' && viewMode.value === 'chart') {
+        nextTick(renderRejChart);
+      } else if (rejChartInstance) {
+        rejChartInstance.destroy();
+        rejChartInstance = null;
+      }
+    });
+
+    function buildRejectionSectionRows() {
+      const isPct = rejMode.value === 'percent';
+      const rows = [
+        ['อัตราปฏิเสธสิ่งส่งตรวจ (แยกตามแผนก)'],
+        [`หน่วยงาน: ${labName.value}${hospitalName.value ? ' — ' + hospitalName.value : ''}`],
+        [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isPct ? 'อัตราปฏิเสธสิ่งส่งตรวจ (%)' : 'จำนวนปฏิเสธ (ราย)'}`],
+        [],
+        ['ลำดับ', 'หน่วยงาน / แผนก', 'รายละเอียดการปฏิเสธ', 'ฐานคำนวณ', ...THAI_MONTHS, isPct ? 'รวมเฉลี่ย (%)' : 'รวม (ราย)']
+      ];
+      rejectionReport.value.sections.forEach((s, idx) => {
+        s.reasons.forEach((r, rIdx) => {
+          const vals = (isPct ? r.pctMonths : r.countMonths).map(v => Number(v.toFixed(isPct ? 2 : 0)));
+          const tot = Number((isPct ? r.totalPct : r.totalCount).toFixed(isPct ? 2 : 0));
+          rows.push([rIdx === 0 ? idx + 1 : '', rIdx === 0 ? s.section : '', r.reason, r.denomLabel, ...vals, tot]);
+        });
+        const sVals = (isPct ? s.pctMonths : s.countMonths).map(v => Number(v.toFixed(isPct ? 2 : 0)));
+        const sTot = Number((isPct ? s.totalPct : s.totalCount).toFixed(isPct ? 2 : 0));
+        rows.push(['', 'รวม ' + s.section, '', `สิ่งส่งตรวจ ${s.totalSpecimens}`, ...sVals, sTot]);
+      });
+      const gVals = (isPct ? rejectionReport.value.grandTotal.pctMonths : rejectionReport.value.grandTotal.countMonths).map(v => Number(v.toFixed(isPct ? 2 : 0)));
+      const gTot = Number((isPct ? rejectionReport.value.grandTotal.totalPct : rejectionReport.value.grandTotal.totalCount).toFixed(isPct ? 2 : 0));
+      rows.push(['', 'รวมทั้งสิ้น', '', `สิ่งส่งตรวจ ${rejectionReport.value.grandTotal.totalSpecimens}`, ...gVals, gTot]);
+      return rows;
+    }
+
+    function buildRejectionReasonRows() {
+      const isPct = rejMode.value === 'percent';
+      const rows = [
+        ['อัตราปฏิเสธสิ่งส่งตรวจ (แยกตามประเด็นปฏิเสธ)'],
+        [`หน่วยงาน: ${labName.value}${hospitalName.value ? ' — ' + hospitalName.value : ''}`],
+        [`ช่วงวันที่: ${startDate.value} ถึง ${endDate.value}`, `ตัวชี้วัด: ${isPct ? 'อัตราปฏิเสธสิ่งส่งตรวจ (%)' : 'จำนวนปฏิเสธ (ราย)'}`],
+        [],
+        ['ลำดับ', 'รายละเอียดการปฏิเสธ', 'ฐานคำนวณ', 'จำนวนสิ่งส่งตรวจ (ฐาน)', ...THAI_MONTHS, isPct ? 'รวมเฉลี่ย (%)' : 'รวม (ราย)']
+      ];
+      rejectionReport.value.reasons.forEach((r, idx) => {
+        const vals = (isPct ? r.pctMonths : r.countMonths).map(v => Number(v.toFixed(isPct ? 2 : 0)));
+        const tot = Number((isPct ? r.totalPct : r.totalCount).toFixed(isPct ? 2 : 0));
+        rows.push([idx + 1, r.reason, r.denomLabel, r.denomTotal, ...vals, tot]);
+      });
+      return rows;
+    }
+
+    function exportRejectionExcel() {
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.aoa_to_sheet(buildRejectionSectionRows());
+      ws1['!cols'] = [{ wch: 8 }, { wch: 20 }, { wch: 30 }, { wch: 18 }, ...Array(12).fill({ wch: 9 }), { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws1, 'แยกตามแผนก');
+
+      const ws2 = XLSX.utils.aoa_to_sheet(buildRejectionReasonRows());
+      ws2['!cols'] = [{ wch: 8 }, { wch: 32 }, { wch: 18 }, { wch: 18 }, ...Array(12).fill({ wch: 9 }), { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws2, 'แยกตามประเด็นปฏิเสธ');
+
+      const fname = `KPI_Specimen_Rejection_${startDate.value}_to_${endDate.value}.xlsx`;
+      XLSX.writeFile(wb, fname);
+      showToast(`ส่งออกไฟล์ Excel (${fname}) เรียบร้อย`);
+    }
+
+    function exportRejectionCsv() {
+      const rows = rejGroupBy.value === 'section' ? buildRejectionSectionRows() : buildRejectionReasonRows();
+      downloadCsv(rows, `KPI_Specimen_Rejection_${startDate.value}_to_${endDate.value}.csv`);
+    }
+
     /* ======================== FORMATTING & STYLING HELPERS ======================== */
     function miniBarHeight(val, maxVal) {
       if (!val || val <= 0) return '10%';
@@ -3213,7 +4264,10 @@ createApp({
       iqccFilterDept, iqccFilterStatus, iqccSearch, expandedIqccDepts, iqccChartCanvas,
       iqcCompleteReport, filteredIqcCompleteDepartments, iqcCompleteSummary,
       allIqccExpanded, toggleIqccDept, toggleAllIqccDepts,
-      exportBreakdownExcel, exportBreakdownCsv, exportIqcExcel, exportIqcCsv, exportIqcCompleteExcel, exportIqcCompleteCsv, printPdf
+      rejMode, rejGroupBy, rejChartFilter, rejSearch, expandedRejGroups, rejChartCanvas,
+      rejectionReport, filteredRejSections, filteredRejReasons, rejectionSummary,
+      allRejExpanded, toggleRejGroup, toggleAllRejGroups, formatRejVal, rejCellClass, rejCardPillClass,
+      exportBreakdownExcel, exportBreakdownCsv, exportIqcExcel, exportIqcCsv, exportIqcCompleteExcel, exportIqcCompleteCsv, exportRejectionExcel, exportRejectionCsv, printPdf
     };
   }
 }).mount('#app');

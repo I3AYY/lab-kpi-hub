@@ -1,4 +1,4 @@
-const CACHE_NAME = 'labkpi-hub-v1.5.0';
+const CACHE_NAME = 'labkpi-hub-v1.6.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
