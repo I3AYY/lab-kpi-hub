@@ -1823,15 +1823,15 @@
                   </div>
 
                   <div v-if="viewMode !== 'chart'" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-                    <button @click="rejGroupBy = 'section'"
-                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
-                            :class="rejGroupBy === 'section' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600'">
-                      แยกตามแผนก
-                    </button>
                     <button @click="rejGroupBy = 'reason'"
                             class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
                             :class="rejGroupBy === 'reason' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600'">
                       แยกตามประเด็นปฏิเสธ
+                    </button>
+                    <button @click="rejGroupBy = 'section'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-display font-medium transition"
+                            :class="rejGroupBy === 'section' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600'">
+                      แยกตามแผนก
                     </button>
                   </div>
                 </div>
@@ -1910,7 +1910,7 @@
               <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500">
                 <div class="text-xs text-slate-500">จำนวนปฏิเสธสะสม</div>
                 <div class="font-display text-2xl font-bold text-amber-700 mt-0.5">{{ rejectionSummary.countText }} <span class="text-xs font-normal text-slate-400">ราย</span></div>
-                <div class="text-[10px] text-slate-400">พบ {{ rejectionReport.reasons.length }} ประเด็นปฏิเสธ</div>
+                <div class="text-[10px] text-slate-400">พบ {{ rejectionReport.topReasons.length }} ประเด็นปฏิเสธ</div>
               </div>
               <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-sky-500">
                 <div class="text-xs text-slate-500">สิ่งส่งตรวจทั้งหมด</div>
@@ -1950,15 +1950,15 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="glass-card rounded-2xl p-4">
                 <h4 class="font-display font-semibold text-sm text-slate-700 mb-3">🏷️ อันดับประเด็นการปฏิเสธสิ่งส่งตรวจสูงสุด</h4>
-                <div v-if="rejectionReport.reasons.length === 0" class="text-xs text-slate-400 py-4 text-center">ไม่มีข้อมูลในช่วงเวลาที่เลือก</div>
+                <div v-if="rejectionReport.topReasons.length === 0" class="text-xs text-slate-400 py-4 text-center">ไม่มีข้อมูลในช่วงเวลาที่เลือก</div>
                 <div v-else class="space-y-2.5">
-                  <div v-for="(r, idx) in rejectionReport.reasons.slice(0, 6)" :key="'top-r-' + r.reason" class="space-y-1">
+                  <div v-for="(r, idx) in rejectionReport.topReasons.slice(0, 6)" :key="'top-r-' + r.reason" class="space-y-1">
                     <div class="flex items-center justify-between gap-2 text-xs">
                       <span class="font-medium text-slate-700 truncate">{{ idx + 1 }}. {{ r.reason }} <span class="text-[10px] text-slate-400">({{ r.denomLabel }})</span></span>
                       <span class="font-bold text-rose-700 tabular-nums shrink-0">{{ r.totalCount }} ราย ({{ r.totalPct.toFixed(2) }}%)</span>
                     </div>
                     <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div class="h-full bg-rose-400 rounded-full" :style="{ width: Math.max(4, Math.round((r.totalCount / Math.max(1, rejectionReport.reasons[0].totalCount)) * 100)) + '%' }"></div>
+                      <div class="h-full bg-rose-400 rounded-full" :style="{ width: Math.max(4, Math.round((r.totalCount / Math.max(1, rejectionReport.topReasons[0].totalCount)) * 100)) + '%' }"></div>
                     </div>
                   </div>
                 </div>
@@ -2110,6 +2110,7 @@
                 </div>
 
                 <div v-if="expandedRejGroups['RSN:' + r.reason] || rejSearch" class="border-t border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                  <div v-if="r.bySection.length === 0" class="text-center text-xs text-slate-400 py-2">ไม่มีรายการปฏิเสธในช่วงเวลาที่เลือก</div>
                   <div v-for="bs in r.bySection" :key="'card-rs-' + r.reason + '-' + bs.section"
                        class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
                     <div class="flex items-center justify-between gap-2 mb-2">
@@ -2220,6 +2221,12 @@
                     <template v-for="(r, rIdx) in filteredRejReasons" :key="'tbl-rej-rsn-' + r.reason">
                       <!-- Sub-rows (Breakdown by section for this reason) -->
                       <template v-if="expandedRejGroups['RSN:' + r.reason]">
+                        <tr v-if="r.bySection.length === 0" class="bg-white">
+                          <td class="sticky-col-dept bg-white px-2.5 py-2 border-r border-slate-200 text-slate-400 text-xs"><span class="pl-5">↳ แยกแผนก</span></td>
+                          <td class="px-2.5 py-2 border-r border-slate-200 text-slate-400 italic">ไม่มีรายการปฏิเสธในช่วงเวลาที่เลือก</td>
+                          <td v-for="mIdx in 12" :key="mIdx" class="px-1.5 lg:px-1 py-2 text-right border-r border-slate-200 text-slate-400 tabular-nums">0</td>
+                          <td class="px-2 py-2 text-right text-slate-400 tabular-nums">0</td>
+                        </tr>
                         <tr v-for="(bs, bIdx) in r.bySection" :key="'tbl-rs-' + r.reason + '-' + bs.section"
                             :class="bIdx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'"
                             class="hover:bg-rose-50/40 transition">
@@ -2575,8 +2582,42 @@ function buildDemoData() {
       ]
     },
     iqcComplete: {"title": "การควบคุมคุณภาพภายใน (IQC) ครบถ้วน", "targetPercent": 100.0, "departments": [{"department": "เคมีคลินิก", "items": [{"no": "1", "test": "Glucose (GLU)", "principle": "GOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "Blood Urea Nitrogen (BUN)", "principle": "Urease-GLDH, UV", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "Creatinine (CREA)", "principle": "Sarcosine Oxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "4", "test": "Calcium (Ca)", "principle": "Arsenazo III", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "5", "test": "Uric Acid (UA)", "principle": "Uricase-Peroxidase", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "6", "test": "Sodium (Na+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "7", "test": "Potassium (K+)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "8", "test": "Chloride (Cl-)", "principle": "Ion-Selective Electrode (Indirect ISE)", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s  N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "9", "test": "Carbon Dioxide (CO2)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "10", "test": "Total Cholesterol (TC)", "principle": "CHOD-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "11", "test": "Triglycerides (TG)", "principle": "GPO-POD", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "12", "test": "HDL-Cholesterol (HDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "13", "test": "LDL-Cholesterol (LDL-C)", "principle": "Direct", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "14", "test": "Total Protein (TP)", "principle": "Biuret", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "15", "test": "Albumin (ALB)", "principle": "Bromcresol Green", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "16", "test": "Total Bilirubin (TBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "17", "test": "Direct Bilirubin (DBIL)", "principle": "DSA", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "18", "test": "Aspartate aminotransferase (AST)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "19", "test": "Alanine aminotransferase (ALT)", "principle": "IFCC w/o pyridoxal phosphate activation", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "20", "test": "Alkaline phosphatase (ALP)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "21", "test": "Magnesium (Mg)", "principle": "Xylidyl blue", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "22", "test": "Phosphorus (P)", "principle": "Phosphomolybdate", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s/2:2s/R:4s/4:1s/8x N=2 R=2", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "23", "test": "Lactate Dehydrogenase (LDH)", "principle": "IFCC", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "Lyphochek Assayed Chemistry Control Level 1 & 2", "iqcCompany": "Bio-Rad Laboratories, Inc.", "criteria": "1:3s N=2 R=1", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "24", "test": "Hemoglobin A1c (HbA1c)", "principle": "Enzymatic", "analyzer": "Mindray, SAL 6000 (BS-800)", "iqc": "HbA1c Control (2 Level)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "MAX QC RULE", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "25", "test": "C-Reactive Protein (CRP)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ CRP Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "26", "test": "Cardiac Troponin T (CTn T)", "principle": "Fluorescence immunoassay", "analyzer": "Wondfo® Fínecare™ FIA Meter Plus", "iqc": "Finecare™ TnT Control", "iqcCompany": "Wondfo Biotech Co., Ltd.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "27", "test": "Blood Ketone", "principle": "Enzymatic", "analyzer": "MultiSure GK Blood Glucose and Ketone Monitoring System", "iqc": "ApexBio Multisure GK Ketone control solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "28", "test": "Blood Glucose (DTX)", "principle": "Enzymatic", "analyzer": "Contour™ Plus Blood Glucose Monitoring System", "iqc": "Contour™ Plus Blood Glucose Control Solution", "iqcCompany": "Ascensia Diabetes Care Holdings AG.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}, {"no": "29", "test": "Blood Lactate", "principle": "Enzymatic", "analyzer": "THE EDGE Blood Lactate Monitoring System", "iqc": "The EDGE Blood Lactate Control Solution", "iqcCompany": "APEX BIOTECHNOLOGY CORP.", "criteria": "Reference Range", "frequency": "เดือนละ 1 ครั้ง หรือทุกครั้งที่เปลี่ยน Lot"}]}, {"department": "โลหิตวิทยา", "items": [{"no": "1", "test": "CBC", "principle": "Electrical Impedance / Flow Cytometry", "analyzer": "Mindray, BC-760", "iqc": "BC-6D Hematology Control (Low, Normal, High)", "iqcCompany": "Mindray Bio-Medical Electronics Co., Ltd.", "criteria": "1:3s / 2:2s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "PT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "PTT", "principle": "Clotting Method", "analyzer": "Sysmex, CA620", "iqc": "Control N & P", "iqcCompany": "Siemens Healthineers", "criteria": "1:3s", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}]}, {"department": "ภูมิคุ้มกันวิทยา", "items": [{"no": "1", "test": "Anti-HIV", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HIV Control (N, P1, P2)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "2", "test": "HBsAg", "principle": "CLIA", "analyzer": "Mindray, SAL 6000 (CL-2000i)", "iqc": "HBsAg Control (N, P)", "iqcCompany": "Mindray", "criteria": "Reference Range", "frequency": "ทุกวันที่มีการตรวจวิเคราะห์"}, {"no": "3", "test": "SARS-CoV-2 (ตัวอย่างไม่ครบ)", "principle": "Lateral Flow", "analyzer": "Rapid Test", "iqc": "", "iqcCompany": "", "criteria": "", "frequency": ""}]}]},
-    rejection: {"title": "อัตราปฏิเสธสิ่งส่งตรวจ", "targetPercent": 1.0, "sections": ["Hematology", "Chemistry", "Immunology", "Blood Bank", "Microscopy", "Microbiology", "Outlab"], "monthlyVolumes": [{"date": "2025-10-31", "ym": "2025-10", "counts": {"Hematology": 1350, "Chemistry": 1634, "Immunology": 858, "Blood Bank": 43, "Microscopy": 472, "Microbiology": 5, "Outlab": 43}, "total": 4405}, {"date": "2025-11-30", "ym": "2025-11", "counts": {"Hematology": 1239, "Chemistry": 1516, "Immunology": 786, "Blood Bank": 37, "Microscopy": 424, "Microbiology": 4, "Outlab": 67}, "total": 4073}, {"date": "2025-12-31", "ym": "2025-12", "counts": {"Hematology": 1203, "Chemistry": 1508, "Immunology": 682, "Blood Bank": 27, "Microscopy": 402, "Microbiology": 4, "Outlab": 38}, "total": 3864}, {"date": "2026-01-31", "ym": "2026-01", "counts": {"Hematology": 1280, "Chemistry": 1590, "Immunology": 740, "Blood Bank": 35, "Microscopy": 440, "Microbiology": 6, "Outlab": 45}, "total": 4136}, {"date": "2026-10-31", "ym": "2026-10", "counts": {"Hematology": 1320, "Chemistry": 1610, "Immunology": 820, "Blood Bank": 40, "Microscopy": 460, "Microbiology": 5, "Outlab": 42}, "total": 4297}, {"date": "2026-11-30", "ym": "2026-11", "counts": {"Hematology": 1265, "Chemistry": 1540, "Immunology": 790, "Blood Bank": 36, "Microscopy": 430, "Microbiology": 5, "Outlab": 55}, "total": 4121}, {"date": "2026-12-31", "ym": "2026-12", "counts": {"Hematology": 1210, "Chemistry": 1495, "Immunology": 710, "Blood Bank": 31, "Microscopy": 415, "Microbiology": 4, "Outlab": 40}, "total": 3905}], "logs": [["2025-10-12", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2025-10-18", "Chemistry", "Hemolysis", "OPD ศัลยกรรม"], ["2025-10-20", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2025-11-05", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2025-11-14", "Hematology", "Clotted", "เคมีบำบัด"], ["2025-12-09", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-01-29", "Chemistry", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "รังสีรักษา"], ["2026-10-08", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-10-15", "Chemistry", "Hemolysis", "เคมีบำบัด"], ["2026-10-19", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-10-22", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2026-11-04", "Chemistry", "Hemolysis", "รังสีรักษา"], ["2026-11-17", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-11-25", "Immunology", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "OPD ศัลยกรรม"], ["2026-12-03", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"]]}
+    rejection: {"title": "อัตราปฏิเสธสิ่งส่งตรวจ", "targetPercent": 1.0, "sections": ["Hematology", "Chemistry", "Immunology", "Blood Bank", "Microscopy", "Microbiology", "Outlab"], "monthlyVolumes": [{"date": "2025-10-31", "ym": "2025-10", "counts": {"Hematology": 1350, "Chemistry": 1634, "Immunology": 858, "Blood Bank": 43, "Microscopy": 472, "Microbiology": 5, "Outlab": 43}, "total": 4405}, {"date": "2025-11-30", "ym": "2025-11", "counts": {"Hematology": 1239, "Chemistry": 1516, "Immunology": 786, "Blood Bank": 37, "Microscopy": 424, "Microbiology": 4, "Outlab": 67}, "total": 4073}, {"date": "2025-12-31", "ym": "2025-12", "counts": {"Hematology": 1203, "Chemistry": 1508, "Immunology": 682, "Blood Bank": 27, "Microscopy": 402, "Microbiology": 4, "Outlab": 38}, "total": 3864}, {"date": "2026-01-31", "ym": "2026-01", "counts": {"Hematology": 1280, "Chemistry": 1590, "Immunology": 740, "Blood Bank": 35, "Microscopy": 440, "Microbiology": 6, "Outlab": 45}, "total": 4136}, {"date": "2026-10-31", "ym": "2026-10", "counts": {"Hematology": 1320, "Chemistry": 1610, "Immunology": 820, "Blood Bank": 40, "Microscopy": 460, "Microbiology": 5, "Outlab": 42}, "total": 4297}, {"date": "2026-11-30", "ym": "2026-11", "counts": {"Hematology": 1265, "Chemistry": 1540, "Immunology": 790, "Blood Bank": 36, "Microscopy": 430, "Microbiology": 5, "Outlab": 55}, "total": 4121}, {"date": "2026-12-31", "ym": "2026-12", "counts": {"Hematology": 1210, "Chemistry": 1495, "Immunology": 710, "Blood Bank": 31, "Microscopy": 415, "Microbiology": 4, "Outlab": 40}, "total": 3905}], "logs": [["2025-10-12", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2025-10-18", "Chemistry", "Hemolysis", "OPD ศัลยกรรม"], ["2025-10-20", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2025-11-05", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2025-11-14", "Hematology", "Clotted", "เคมีบำบัด"], ["2025-12-09", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-01-29", "Chemistry", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "รังสีรักษา"], ["2026-10-08", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-10-15", "Chemistry", "Hemolysis", "เคมีบำบัด"], ["2026-10-19", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-10-22", "Chemistry", "สั่งตรวจรายการตรวจซ้ำในระบบ", "ศูนย์ Refer"], ["2026-11-04", "Chemistry", "Hemolysis", "รังสีรักษา"], ["2026-11-17", "Hematology", "Clotted", "หอผู้ป่วยใน"], ["2026-11-25", "Immunology", "สิ่งส่งตรวจไม่เหมาะสมผิดชนิด", "OPD ศัลยกรรม"], ["2026-12-03", "Chemistry", "Hemolysis", "มะเร็งนรีเวช"], ["2026-11-28", "Hematology", "ระบุชื่อผู้ป่วยผิดคน บนภาชนะส่งตรวจ", "หอผู้ป่วยใน"]]}
   };
+}
+
+const PINNED_REJECTION_REASONS = [
+  'Clotted',
+  'Hemolysis',
+  'ระบุชื่อผู้ป่วยผิดคน บนภาชนะส่งตรวจ'
+];
+
+function normalizeReasonKey(reason) {
+  return String(reason || '').replace(/\s+/g, '').toLowerCase();
+}
+
+const PINNED_REASON_KEY_MAP = PINNED_REJECTION_REASONS.reduce((acc, label, idx) => {
+  acc[normalizeReasonKey(label)] = { label, index: idx };
+  return acc;
+}, {});
+
+function canonicalizeRejectionReason(reason) {
+  const trimmed = String(reason || '').trim();
+  const hit = PINNED_REASON_KEY_MAP[normalizeReasonKey(trimmed)];
+  return hit ? hit.label : trimmed;
+}
+
+function getRejectionPriority(reason) {
+  const hit = PINNED_REASON_KEY_MAP[normalizeReasonKey(reason)];
+  return hit ? hit.index : 999;
+}
+
+function compareRejectionReasons(a, b) {
+  const pa = getRejectionPriority(a.reason);
+  const pb = getRejectionPriority(b.reason);
+  if (pa !== pb) return pa - pb;
+  if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+  return a.reason.localeCompare(b.reason, 'th');
 }
 
 function getRejectionDenomInfo(reason) {
@@ -2717,7 +2758,7 @@ createApp({
 
     // Specimen Rejection View State (KPI #4)
     const rejMode = ref('percent');      // 'percent' | 'count'
-    const rejGroupBy = ref('section');   // 'section' | 'reason'
+    const rejGroupBy = ref('reason');    // 'reason' | 'section'
     const rejChartFilter = ref('ALL');
     const rejSearch = ref('');
     const expandedRejGroups = reactive({});
@@ -3491,6 +3532,7 @@ createApp({
         return {
           sections: [],
           reasons: [],
+          topReasons: [],
           topWards: [],
           grandTotal: { countMonths: Array(12).fill(0), pctMonths: Array(12).fill(0), totalCount: 0, totalPct: 0, totalSpecimens: 0 },
           maxMonthCount: 1,
@@ -3546,7 +3588,7 @@ createApp({
         const date = Array.isArray(entry) ? entry[0] : (entry.date || '');
         if (!date || date < sStr || date > eStr) return;
         const section = String(Array.isArray(entry) ? entry[1] : (entry.section || 'ไม่ระบุแผนก')).trim() || 'ไม่ระบุแผนก';
-        const reason = String(Array.isArray(entry) ? entry[2] : (entry.reason || '')).trim();
+        const reason = canonicalizeRejectionReason(Array.isArray(entry) ? entry[2] : (entry.reason || ''));
         const ward = String(Array.isArray(entry) ? entry[3] : (entry.ward || '')).trim();
         if (!reason) return;
         const mNum = Number(date.slice(5, 7));
@@ -3589,7 +3631,7 @@ createApp({
             totalCount,
             totalPct
           };
-        }).sort((a, b) => b.totalCount - a.totalCount || a.reason.localeCompare(b.reason, 'th'));
+        }).sort(compareRejectionReasons);
 
         const countMonths = Array(12).fill(0);
         secLogs.forEach(l => { countMonths[l.mIdx] += 1; });
@@ -3611,7 +3653,11 @@ createApp({
       });
 
       // Aggregate by Reason (All unique Column C across lab) -> Section
+      // Pre-seed ลำดับที่ 1-3 เสมอ (Clotted, Hemolysis, ระบุชื่อผู้ป่วยผิดคน บนภาชนะส่งตรวจ) แม้ยอดเป็น 0
       const globalReasonMap = {};
+      PINNED_REJECTION_REASONS.forEach(pr => {
+        globalReasonMap[pr] = { countMonths: Array(12).fill(0), bySec: {} };
+      });
       filteredLogs.forEach(l => {
         if (!globalReasonMap[l.reason]) globalReasonMap[l.reason] = { countMonths: Array(12).fill(0), bySec: {} };
         globalReasonMap[l.reason].countMonths[l.mIdx] += 1;
@@ -3649,7 +3695,13 @@ createApp({
           totalPct,
           bySection
         };
-      }).sort((a, b) => b.totalCount - a.totalCount || a.reason.localeCompare(b.reason, 'th'));
+      }).sort(compareRejectionReasons);
+
+      // Top reasons ranked strictly by actual rejection count (> 0) for KPI Summary & Chart View
+      const topReasons = reasons
+        .filter(r => r.totalCount > 0)
+        .slice()
+        .sort((a, b) => b.totalCount - a.totalCount || compareRejectionReasons(a, b));
 
       // Grand Total
       const grandCountMonths = Array(12).fill(0);
@@ -3666,6 +3718,7 @@ createApp({
       return {
         sections,
         reasons,
+        topReasons,
         topWards,
         grandTotal: {
           countMonths: grandCountMonths,
@@ -3707,7 +3760,7 @@ createApp({
       const rep = rejectionReport.value;
       const pct = rep.grandTotal.totalPct;
       const cnt = rep.grandTotal.totalCount;
-      const top = rep.reasons[0] || null;
+      const top = (rep.topReasons && rep.topReasons[0]) || null;
       return {
         configured: true,
         target,
